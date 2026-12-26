@@ -1,6 +1,10 @@
 export type Lang = 'en' | 'vi' | 'duo';
-export const THEMES = ['light', 'dark', 'mc-light', 'mc-dark', 'glass'] as const;
-export type Theme = (typeof THEMES)[number];
+/** The Furina Edition is the same app with one more theme; built with VITE_EDITION=furina. */
+export const FURINA = import.meta.env.VITE_EDITION === 'furina';
+export type Theme = 'light' | 'dark' | 'mc-light' | 'mc-dark' | 'glass' | 'furina';
+export const THEMES: Theme[] = ['light', 'dark', 'mc-light', 'mc-dark', 'glass', ...(FURINA ? ['furina' as const] : [])];
+/** Furina is a skin on top of Liquid Glass. */
+export const isGlass = (t: Theme) => t === 'glass' || t === 'furina';
 export type SortMode = 'farm' | 'qty' | 'name';
 export type Status = 'none' | 'collecting' | 'done';
 

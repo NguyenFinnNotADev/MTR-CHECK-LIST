@@ -55,6 +55,7 @@ Tool theo dõi thủ công, không đọc dữ liệu trong game. Bạn tự nh�
 
 ### Giao diện
 - **5 giao diện**, chọn trong Cài đặt: Sáng (mặc định), Tối, Minecraft sáng, Minecraft tối, Liquid Glass.
+- **Furina Edition**: bản exe riêng, giống hệt bản thường nhưng có thêm giao diện Furina (sticker trên kính mờ xanh đêm). Hai bản dùng chung thư mục dữ liệu, không mở cùng lúc.
 - Hai giao diện Minecraft dùng font, nền, nút và icon thật của game, dựng từ file jar trên máy bạn.
 - Các giao diện còn lại dùng font **Segoe UI** của Windows, dễ đọc và có đủ dấu tiếng Việt.
 - Nhóm nguyên liệu chia ba phần: đã có farm, chưa xây farm, không farm được; mỗi nhóm ghi số loại đã đủ trên tổng số loại.
@@ -96,6 +97,7 @@ npm install
 npm run dev                 # chạy giao diện trên trình duyệt (dữ liệu demo: ?demo&theme=dark&lang=vi)
 npx tauri dev               # chạy app desktop
 powershell -ExecutionPolicy Bypass -File scripts\release.ps1   # test + build exe portable
+powershell -ExecutionPolicy Bypass -File scripts\release.ps1 -Furina   # build bản Furina Edition
 ```
 
 ### Dựng lại dữ liệu game

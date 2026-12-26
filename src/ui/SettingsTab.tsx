@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { THEMES } from '../core/types';
 import type { Lang, Theme } from '../core/types';
 import { t } from '../i18n';
 import * as io from '../platform';
@@ -10,7 +11,7 @@ import { revealTheme } from './theme';
 
 const THEME_NAMES: [Theme, string, string][] = [
   ['light', 'Sáng', 'Light'], ['dark', 'Tối', 'Dark'], ['mc-light', 'Minecraft sáng', 'Minecraft light'],
-  ['mc-dark', 'Minecraft tối', 'Minecraft dark'], ['glass', 'Liquid Glass', 'Liquid Glass'],
+  ['mc-dark', 'Minecraft tối', 'Minecraft dark'], ['glass', 'Liquid Glass', 'Liquid Glass'], ['furina', 'Furina', 'Furina'],
 ];
 
 export function SettingsTab() {
@@ -37,7 +38,7 @@ export function SettingsTab() {
         <div className="card">
           <h2><UiIcon name="theme" size={24} />{t(lang, 'theme')}</h2>
           <div className="themes">
-            {THEME_NAMES.map(([id, vi, en]) => (
+            {THEME_NAMES.filter(([id]) => THEMES.includes(id)).map(([id, vi, en]) => (
               <button key={id} className="themecard" aria-pressed={settings.theme === id} onClick={e => revealTheme(e, () => setSettings({ theme: id }))}>
                 <span className={`swatch sw-${id}`} aria-hidden><i /><i /><i /></span>{lang === 'en' ? en : vi}
               </button>

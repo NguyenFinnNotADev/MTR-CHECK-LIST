@@ -278,7 +278,7 @@ fn needs_gpu() -> bool {
         let txt = fs::read_to_string(app_dir().join("data").join("app.json")).unwrap_or_default();
         let v: serde_json::Value = serde_json::from_str(&txt).unwrap_or(serde_json::Value::Null);
         let is = |k: &str, val: &str| v.get(k).and_then(|a| a.as_str()) == Some(val);
-        is("theme", "glass") || !(is("anim", "off") || v.get("animations").and_then(|a| a.as_bool()) == Some(false))
+        is("theme", "glass") || is("theme", "furina") || !(is("anim", "off") || v.get("animations").and_then(|a| a.as_bool()) == Some(false))
     })
 }
 
@@ -359,7 +359,7 @@ fn main() {
             let data = app_dir().join("data");
             let _ = fs::create_dir_all(data.join("projects"));
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("MTR Check list by NguyenFinn")
+                .title(if option_env!("VITE_EDITION") == Some("furina") { "MTR Check list · Furina Edition" } else { "MTR Check list by NguyenFinn" })
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(1024.0, 640.0)
                 .center()

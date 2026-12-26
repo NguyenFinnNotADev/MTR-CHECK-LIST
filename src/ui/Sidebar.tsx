@@ -1,3 +1,4 @@
+import { FURINA } from '../core/types';
 import { pct } from '../core/format';
 import { projectQty } from '../core/view';
 import { t } from '../i18n';
@@ -15,7 +16,7 @@ export function Sidebar({ onPick }: { onPick: () => void }) {
     <aside className="side">
       <div className="brand">
         <img src="/logo.png" alt="" draggable={false} />
-        <div>MTR Check list<small>{t(lang, 'appSub')}</small></div>
+        <div>MTR Check list<small>{FURINA ? 'Furina Edition' : t(lang, 'appSub')}</small></div>
       </div>
       <Glide nav className="tabs">
         {tabs.map(([id, k, ic]) => (

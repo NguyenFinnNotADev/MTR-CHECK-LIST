@@ -4,6 +4,7 @@ import { farmName, groupName, itemName } from '../core/db';
 import { formatQty, num, pct, shulkers } from '../core/format';
 import { isCraftable, rawMaterials, rawTree, type RawNode } from '../core/raw';
 import { missingQty, progress } from '../core/state';
+import { isGlass } from '../core/types';
 import type { Db, GameMap, Lang, Project, ProjectItem, SortMode, Status } from '../core/types';
 import { buildView, groupRawTotals, projectQty, type ViewGroup } from '../core/view';
 import { t } from '../i18n';
@@ -49,7 +50,7 @@ export function Materials({ project }: { project: Project }) {
   const allKeys = [...missing.map(g => g.key), ...view.owned.map(g => `o-${g.key}`)];
   const allClosed = allKeys.every(k => closedGroups[k]);
   const head = useRef<HTMLDivElement>(null);
-  useLens(head, settings.theme === 'glass');
+  useLens(head, isGlass(settings.theme));
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

@@ -1,0 +1,110 @@
+/* Furina Edition: stickers cut from frosted night-blue glass. Sits on top of the Liquid Glass theme. */
+@import '@fontsource/baloo-2/500.css';
+@import '@fontsource/baloo-2/600.css';
+@import '@fontsource/baloo-2/700.css';
+@import '@fontsource/baloo-2/800.css';
+
+[data-skin='furina'] {
+  --body: 'Baloo 2', 'Segoe UI', sans-serif;
+  --bg: #0a1430; --panel: rgba(23,41,90,.43); --panel2: rgba(169,212,255,.11); --line: rgba(169,212,255,.14); --ink: #f2f8ff; --muted: #b9cff0;
+  --accent: #4f95ee; --accent-soft: rgba(111,176,245,.24); --accent-ink: #b5dbff;
+  --s-none: #7f9ccb; --s-none-soft: rgba(169,212,255,.11); --s-none-ink: #b9cff0;
+  --s-col: #6fb0f5; --s-col-soft: rgba(111,176,245,.13); --s-col-ink: #b5dbff;
+  --s-done: #3f86e0; --s-done-soft: rgba(111,176,245,.2); --s-done-ink: #cfe8ff;
+  --seg: rgba(0,0,0,.28); --edge: rgba(169,212,255,.4); --faint: #9cc4f2; --veil: rgba(10,20,48,.75);
+  --rim: inset 0 2px 0 rgba(255,255,255,.55), inset 0 0 24px rgba(143,196,255,.12);
+  --sticker: 0 0 0 2.5px #2a56a4, 0 8px 0 2px #1c3f86, 0 20px 36px rgba(0,6,26,.5);
+  --gloss: linear-gradient(#8cc4fa, #3a78d2);
+  --heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21C4 15 2 11 2 8a5 5 0 0 1 10-1.5A5 5 0 0 1 22 8c0 3-2 7-10 13z'/%3E%3C/svg%3E");
+}
+[data-skin='furina'] body { line-height: 1.35; }
+[data-skin='furina'] body::before {
+  background:
+    radial-gradient(circle at 10% 16%, #1b4a9c 0 8%, transparent 28%), radial-gradient(circle at 86% 10%, #2f68ad 0 4%, transparent 22%),
+    radial-gradient(circle at 72% 80%, #173f88 0 8%, transparent 30%), radial-gradient(circle at 26% 90%, #2f6bb0 0 3%, transparent 21%),
+    repeating-linear-gradient(135deg, rgba(255,255,255,.03) 0 14px, transparent 14px 34px), linear-gradient(150deg, #070d1f, #0d1a3c 60%, #081024);
+}
+
+/* thick bright rim + offset shadow = sticker; see-through body = glass */
+[data-skin='furina'] :is(.side, .head, .group, .card, .ownedbar, .dialog, .toc, .bulk) { border: 4px solid rgba(207,231,255,.85); box-shadow: var(--sticker), var(--rim); }
+[data-skin='furina'] :is(.side, .head, .toc, .dialog, .card, .group) { border-radius: 26px; }
+[data-skin='furina'] :is(.side, .head) { background: rgba(23,41,90,.45); }
+[data-skin='furina'] .side { margin: 14px 0 22px 14px; padding: 16px 12px; }
+[data-skin='furina'] .head { top: 14px; left: 18px; right: 18px; }
+[data-skin='furina'] .listwrap > * { padding-top: 196px; scroll-padding-top: 196px; }
+[data-skin='furina'] .scroll { gap: 20px; padding-bottom: 34px; }
+[data-skin='furina'] .scroll > :is(.zone, .sub) { margin-bottom: -6px; }
+[data-skin='furina'] .toc { align-self: flex-start; width: 206px; max-height: calc(100% - 196px - 26px); margin: 196px 18px 0 4px; padding: 10px 8px; background: var(--panel); backdrop-filter: blur(18px); }
+[data-skin='furina'] .page { padding: 24px 26px 34px; }
+[data-skin='furina'] :is(.settings, .suggest) { gap: 24px; }
+[data-skin='furina'] .dialog { background: rgba(20,38,84,.82); }
+/* light falling on the top edge */
+[data-skin='furina'] :is(.side, .head)::before { content: ''; position: absolute; z-index: -1; left: 14px; right: 14px; top: 4px; height: 42px; border-radius: 20px; background: linear-gradient(rgba(255,255,255,.17), transparent); pointer-events: none; }
+[data-skin='furina'] .side { position: relative; }
+
+[data-skin='furina'] :is(.brand, .side h2, .zone, .card h2, .dialog h3, .gname b, .empty h2) { font-weight: 700; }
+[data-skin='furina'] .top h1 { font-size: 28px; font-weight: 800; letter-spacing: .4px; padding: 0 5px; margin-left: -5px; color: #eaf6ff; -webkit-text-stroke: 6px #2b5fb4; paint-order: stroke fill; }
+[data-skin='furina'] .prog b { font-weight: 800; color: #b5dbff; }
+[data-skin='furina'] :is(.bar, .pb) { background: rgba(0,0,0,.35); border: 0; }
+[data-skin='furina'] :is(.bar, .pb) i { background: linear-gradient(90deg, #bfe6ff, #4f95ee); }
+[data-skin='furina'] .prog .bar { height: 13px; }
+[data-skin='furina'] .ghead { background: linear-gradient(90deg, rgba(43,95,180,.75), rgba(79,143,224,.37)); --muted: #d6e8ff; }
+[data-skin='furina'] .pill:not([aria-hidden]) { background: var(--gloss); color: #fff; box-shadow: inset 0 1.5px 0 rgba(255,255,255,.6); }
+[data-skin='furina'] .pill[aria-hidden] { background: var(--gloss); box-shadow: inset 0 1.5px 0 rgba(255,255,255,.6), 0 3px 10px rgba(0,6,26,.5); }
+[data-skin='furina'] :is(.tab.on, .seg button.on) { color: #fff; }
+[data-skin='furina'] :is(.btn:not(.primary), .searchbox, .sortbox select, .seg, .proj, .slot, .farm, .chip) { border: 2px solid rgba(169,212,255,.42); background-color: rgba(169,212,255,.11); }
+[data-skin='furina'] .farm { border-width: 1.5px; }
+[data-skin='furina'] .btn.on { background: var(--accent-soft); }
+[data-skin='furina'] .btn.primary:not(.danger) { background: var(--gloss); border-color: #cfe7ff; }
+[data-skin='furina'] .donebtn { border: 2.5px solid rgba(169,212,255,.45); }
+[data-skin='furina'] .donebtn.on { background: var(--gloss); border-color: #cfe7ff; }
+[data-skin='furina'] .switch:checked { background: var(--gloss); }
+[data-skin='furina'] .menu-list { background: #15285c; border: 2px solid rgba(207,231,255,.6); }
+[data-skin='furina'] input[type=checkbox]:not(.switch) { appearance: none; border: 2px solid rgba(169,212,255,.6); border-radius: 6px; background: rgba(169,212,255,.12); }
+[data-skin='furina'] input[type=checkbox]:not(.switch):checked { border-color: #cfe7ff; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12l5 5L20 7' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 88% no-repeat, var(--gloss); }
+[data-skin='furina'] .ownedbar { background: linear-gradient(90deg, rgba(43,95,180,.6), rgba(79,143,224,.3)); }
+[data-skin='furina'] .mini-group { border: 2.5px solid rgba(207,231,255,.7); }
+
+/* ornaments */
+.furina-decor { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.furina-decor .bubble {
+  position: absolute; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(169,212,255,.35);
+  background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.5) 0 3%, transparent 10%), radial-gradient(circle at 70% 74%, rgba(127,184,255,.35) 0 2%, transparent 12%), radial-gradient(circle, transparent 55%, rgba(127,184,255,.2) 100%);
+}
+[data-skin='furina'] .app > :not(.furina-decor) { z-index: 1; }
+[data-skin='furina'] .furina-decor + .side { z-index: 2; }
+[data-skin='furina'] .side::after { /* colour card and three hearts, as on the reference */
+  content: ''; flex: none; height: 118px; margin-top: 6px;
+  background: no-repeat center top / min(206px, 100%) auto url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 206 116'%3E%3Crect x='1.5' y='1.5' width='203' height='70' rx='18' fill='%23a9d4ff' fill-opacity='.11' stroke='%23a9d4ff' stroke-opacity='.45' stroke-width='2.5'/%3E%3Ctext x='15' y='24' font-family='Segoe UI' font-weight='700' font-size='12' letter-spacing='1' fill='%23b5dbff'%3ECOLOR :%3C/text%3E%3Cg stroke='%23fff' stroke-opacity='.4'%3E%3Crect x='14' y='32' width='54' height='28' rx='9' fill='%23a9d8ff'/%3E%3Crect x='76' y='32' width='54' height='28' rx='9' fill='%234f8fe0'/%3E%3Crect x='138' y='32' width='54' height='28' rx='9' fill='%231c3f86'/%3E%3C/g%3E%3Cg transform='translate(0 82)'%3E%3Cpath transform='translate(49 0) scale(1.3)' d='M12 21C4 15 2 11 2 8a5 5 0 0 1 10-1.5A5 5 0 0 1 22 8c0 3-2 7-10 13z' fill='%23a9d8ff'/%3E%3Cpath transform='translate(87 0) scale(1.3)' d='M12 21C4 15 2 11 2 8a5 5 0 0 1 10-1.5A5 5 0 0 1 22 8c0 3-2 7-10 13z' fill='%234f8fe0'/%3E%3Cpath transform='translate(125 0) scale(1.3)' d='M12 21C4 15 2 11 2 8a5 5 0 0 1 10-1.5A5 5 0 0 1 22 8c0 3-2 7-10 13z' fill='%236fb0f5'/%3E%3C/g%3E%3C/svg%3E");
+}
+[data-skin='furina'] .app::after { content: ''; position: fixed; z-index: 8; left: 214px; top: 2px; width: 84px; height: 66px; background: url('./bow.svg') center / contain no-repeat; rotate: 14deg; transform-origin: 50% 40%; pointer-events: none; filter: drop-shadow(0 5px 6px rgba(0,6,26,.5)); }
+[data-skin='furina'] .titlerow > .btn { position: relative; }
+[data-skin='furina'] .titlerow > .btn::before { /* three hearts beside the mini-window button */
+  content: ''; position: absolute; right: calc(100% + 18px); top: 50%; translate: 0 -50%; width: 100px; height: 28px; pointer-events: none;
+  background: linear-gradient(90deg, #a9d8ff 33.3%, #4f8fe0 0 66.6%, #6fb0f5 0); -webkit-mask: var(--heart) left center / 33.33px 27px repeat-x; mask: var(--heart) left center / 33.33px 27px repeat-x;
+}
+[data-skin='furina'] .burst i { width: 11px; height: 11px; background: #8cc8ff; -webkit-mask: var(--heart) center / contain; mask: var(--heart) center / contain; }
+[data-skin='furina'] .burst i:nth-child(2n) { background: #fff; }
+
+/* theme card in Settings, visible from every theme */
+.sw-furina { background: linear-gradient(135deg, #1b4a9c, #0a1430 45%, #0d1a3c 60%, #2f68ad); }
+.sw-furina i { background: rgba(169,212,255,.22); box-shadow: 0 0 0 1.5px #cfe7ff; border-radius: 6px; }
+.sw-furina i:last-child { background: linear-gradient(#8cc4fa, #3a78d2); }
+
+html[data-anim='full'][data-skin='furina'] {
+  .bubble { animation: bubble-up linear infinite; top: 100% !important; }
+  .app::after { animation: bow-sway 4.5s ease-in-out infinite; }
+  .proj:hover, .themecard:hover { rotate: -.6deg; }
+  .titlerow > .btn::before { animation: heart-beat 2.6s ease-in-out infinite; }
+}
+html[data-idle][data-skin='furina'] .bubble { animation-play-state: paused; }
+html[data-idle][data-skin='furina'] .app::after, html[data-idle][data-skin='furina'] .titlerow > .btn::before { animation-play-state: paused; }
+@keyframes bubble-up { 0% { transform: translate(0, 0); } 25% { transform: translate(18px, -32vh); } 50% { transform: translate(-14px, -64vh); } 75% { transform: translate(16px, -96vh); } 100% { transform: translate(0, calc(-100vh - 260px)); } }
+@keyframes heart-beat { 0%, 30%, 100% { scale: 1; } 10% { scale: 1.12; } 20% { scale: 1.03; } }
+@keyframes bow-sway { 0%, 100% { rotate: 11deg; } 50% { rotate: 18deg; } }
+
+@media (max-width: 1200px) {
+  [data-skin='furina'] .titlerow > .btn::before { display: none; }
+  [data-skin='furina'] .app::after { left: 180px; width: 68px; height: 54px; }
+  [data-skin='furina'] .side { padding: 14px 8px; }
+}

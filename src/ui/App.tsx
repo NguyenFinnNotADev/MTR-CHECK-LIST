@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentType } from 'react';
 import { parseLitematica, type ParsedList } from '../core/parse';
 import { t } from '../i18n';
 import { closeMiniWindow, isMini, onAppEvent, pickMaterialList, quitApp } from '../platform';
@@ -43,7 +43,7 @@ async function loadDemo() {
   if (q.get('open')) useStore.getState().toggleGroup(q.get('open')!);
 }
 
-export function App() {
+export function App({ decor: Decor }: { decor?: ComponentType }) {
   const { ready, error, saveError, settings, projects, tab, init, importList, busy } = useStore();
   const [pending, setPending] = useState<{ parsed: ParsedList; archived?: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
@@ -99,6 +99,7 @@ export function App() {
   const project = settings.currentProject ? projects[settings.currentProject] : undefined;
   return (
     <div className="app">
+      {settings.theme === 'furina' && Decor && <Decor />}
       <Sidebar onPick={pick} />
       <main className="main">
         {tab === 'materials' && (project ? <Materials project={project} /> : (

@@ -16,6 +16,7 @@
     "data": "npm run data:db && npm run data:icons && npm run data:theme && npm run data:validate"
   },
   "dependencies": {
+    "@fontsource/baloo-2": "^6.0.0",
     "@tauri-apps/api": "^2.12.5",
     "@tauri-apps/plugin-dialog": "^2.8.4",
     "react": "^18.3.1",
