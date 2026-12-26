@@ -132,6 +132,7 @@ impl Store {
     }
     /// Time until pending changes should be written, if there are any.
     pub fn save_in(&self) -> Option<Duration> { self.dirty_at.map(|t| Duration::from_millis(500).saturating_sub(t.elapsed())) }
+    pub fn unsaved(&self) -> bool { !self.dirty.is_empty() }
     pub fn flush(&mut self) {
         self.dirty_at = None;
         for d in std::mem::take(&mut self.dirty) {
