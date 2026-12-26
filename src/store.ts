@@ -13,7 +13,7 @@ export type Tab = 'materials' | 'plan' | 'maps' | 'settings';
 
 const DEFAULT_SETTINGS: Settings = {
   lang: 'duo', theme: 'light', sort: 'farm', reverse: false, currentProject: null, ownedCollapsed: false, statusFilter: 'all',
-  hideMainOnMini: false, miniOnTop: true, miniOpacity: 1, miniBounds: null, anim: 'lite', materialsDir: null,
+  hideMainOnMini: false, miniOnTop: true, miniOpacity: 1, miniBounds: null, anim: 'full', mcSound: true, materialsDir: null,
 };
 
 interface State {
@@ -31,9 +31,9 @@ interface State {
   closedGroups: Record<string, boolean>; // collapsed group cards (per session)
   openItems: Record<string, boolean>; // rows whose detail panel is open
   selected: string[]; // item keys ticked for a bulk change
-  undo: { text: string; run(): void } | null; // last change the user can take back
+  undo: { text: string; at: number; run(): void } | null; // last change the user can take back
   selectedMap: string | null; // map tab selection
-  bootAnim: AnimLevel; // animation level in effect for this run (changes apply after relaunch)
+  bootAnim: AnimLevel; // setting at launch: the GPU is only started when it was on
   justDone: { key: string; at: number } | null;
   busy: 'saving' | 'loading' | null; // full-window overlay
   setBusy(b: 'saving' | 'loading' | null): void;
@@ -158,7 +158,9 @@ async function loadAll(get: Get, set: Set) {
     const db = buildDb(rawDb);
     const saved = parse<Partial<Settings> & { animations?: boolean }>(await io.readData('app.json'), {});
     const settings = { ...DEFAULT_SETTINGS, ...saved };
-    if (!saved.anim && typeof saved.animations === 'boolean') settings.anim = saved.animations ? 'lite' : 'off';
+    // no choice made yet: follow Windows; after that the switch in Settings decides
+    if (!saved.anim && (saved.animations === false || window.matchMedia('(prefers-reduced-motion: reduce)').matches)) settings.anim = 'off';
+    if (settings.anim !== 'off') settings.anim = 'full'; // older versions also had 'lite'
     delete (settings as { animations?: boolean }).animations;
     if (!THEMES.includes(settings.theme)) settings.theme = 'light'; // names from old versions
     let maps = parse<GameMap[]>(await io.readData('maps.json'), []);
@@ -218,6 +220,7 @@ export const useStore = create<State>((set, get) => {
     if (undoable) {
       const what = before.size > 1 ? `${before.size} item` : itemName(db!, undoable.key, undoable.name, settings.lang).main;
       set({ undo: {
+        at: Date.now(),
         text: `${what} → ${t(settings.lang, undoable.status)}`,
         run: () => { patchProject(id, q => ({ ...q, items: q.items.map(i => before.get(i.key) ?? i) })); set({ undo: null }); },
       } });
@@ -227,12 +230,12 @@ export const useStore = create<State>((set, get) => {
   return {
     ready: false, error: null, saveError: null, rawDb: null, db: null, maps: [], projects: {},
     settings: DEFAULT_SETTINGS, tab: 'materials', ...FRESH_VIEW, openGroups: {}, undo: null, selectedMap: null,
-    bootAnim: 'lite', busy: null, justDone: null,
+    bootAnim: 'full', busy: null, justDone: null,
     setBusy: busy => set({ busy }),
     async relaunchApp() {
       set({ busy: 'saving' });
       await flushNow();
-      await wait(get().bootAnim === 'off' ? 0 : 400);
+      await wait(get().settings.anim === 'off' ? 0 : 400);
       await io.relaunch();
     },
 
@@ -321,6 +324,7 @@ export const useStore = create<State>((set, get) => {
           ...m, ownedFarms: m.ownedFarms.includes(farmId) ? m.ownedFarms.filter(f => f !== farmId) : [...m.ownedFarms, farmId],
         })),
         undo: {
+          at: Date.now(),
           text: `${f ? farmName(f, settings.lang) : farmId} → ${t(settings.lang, had ? 'notOwnedFarm' : 'ownedFarm')}`,
           run: () => { get().toggleFarm(mapId, farmId); set({ undo: null }); },
         },
@@ -351,7 +355,7 @@ export const useStore = create<State>((set, get) => {
       set({ busy: 'saving' });
       try {
         await flushNow();
-        await wait(get().bootAnim === 'off' ? 0 : 350);
+        await wait(get().settings.anim === 'off' ? 0 : 350);
         const s = get().settings, b = s.miniBounds;
         const w = b?.w ?? 340, h = b?.h ?? 460;
         await io.openMini({ x: b?.x ?? Math.max(0, screen.availWidth - w - 24), y: b?.y ?? 48, w, h, onTop: s.miniOnTop, hideMain: s.hideMainOnMini });

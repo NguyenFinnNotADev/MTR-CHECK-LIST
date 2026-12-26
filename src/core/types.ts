@@ -89,9 +89,10 @@ export interface Settings {
   miniOnTop: boolean;
   miniOpacity: number; // 0.35 – 1
   miniBounds: WindowBounds | null;
-  /** off = none, lite = subtle (default), full = rich motion; applied on (re)launch */
   anim: AnimLevel;
+  /** button click sound in the Minecraft themes */
+  mcSound: boolean;
   /** launcher instance folder used as the start folder when picking material lists */
   materialsDir: string | null;
 }
-export type AnimLevel = 'off' | 'lite' | 'full';
+export type AnimLevel = 'off' | 'full';

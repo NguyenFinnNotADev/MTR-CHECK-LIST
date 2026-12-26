@@ -59,6 +59,9 @@ log('jar extracted:', countFiles(jarOut), 'files');
 const verJson = JSON.parse(fs.readFileSync(path.join(MODRINTH, 'versions', VERSION, `${VERSION}.json`), 'utf8'));
 const idxId = verJson.assetIndex?.id;
 const idx = JSON.parse(fs.readFileSync(path.join(MODRINTH, 'assets', 'indexes', `${idxId}.json`), 'utf8'));
+const click = idx.objects['minecraft/sounds/random/click_stereo.ogg']; // ui.button.click
+fs.mkdirSync(path.join(OUT, 'sounds'), { recursive: true });
+fs.copyFileSync(path.join(MODRINTH, 'assets', 'objects', click.hash.slice(0, 2), click.hash), path.join(OUT, 'sounds', 'click.ogg'));
 const vi = idx.objects['minecraft/lang/vi_vn.json'];
 if (!vi) throw new Error('vi_vn.json not in asset index');
 fs.mkdirSync(path.join(OUT, 'lang'), { recursive: true });

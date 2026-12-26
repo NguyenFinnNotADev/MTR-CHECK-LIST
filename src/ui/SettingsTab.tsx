@@ -4,7 +4,9 @@ import { t } from '../i18n';
 import * as io from '../platform';
 import { useStore } from '../store';
 import { Confirm } from './Dialogs';
+import { Glide } from './Glide';
 import { UiIcon } from './Icon';
+import { revealTheme } from './theme';
 
 const THEME_NAMES: [Theme, string, string][] = [
   ['light', 'Sáng', 'Light'], ['dark', 'Tối', 'Dark'], ['mc-light', 'Minecraft sáng', 'Minecraft light'],
@@ -26,21 +28,24 @@ export function SettingsTab() {
       <div className="settings">
         <div className="card">
           <h2><UiIcon name="language" size={24} />{t(lang, 'language')}</h2>
-          <div className="seg">
+          <Glide className="seg">
             {([['en', 'English'], ['vi', 'Tiếng Việt'], ['duo', 'Duo (EN + VI)']] as [Lang, string][]).map(([l, n]) => (
               <button key={l} className={lang === l ? 'on' : ''} onClick={() => setSettings({ lang: l })}>{n}</button>
             ))}
-          </div>
+          </Glide>
         </div>
         <div className="card">
           <h2><UiIcon name="theme" size={24} />{t(lang, 'theme')}</h2>
           <div className="themes">
             {THEME_NAMES.map(([id, vi, en]) => (
-              <button key={id} className="themecard" aria-pressed={settings.theme === id} onClick={() => setSettings({ theme: id })}>
+              <button key={id} className="themecard" aria-pressed={settings.theme === id} onClick={e => revealTheme(e, () => setSettings({ theme: id }))}>
                 <span className={`swatch sw-${id}`} aria-hidden><i /><i /><i /></span>{lang === 'en' ? en : vi}
               </button>
             ))}
           </div>
+          {settings.theme.startsWith('mc') && (
+            <label className="check"><input type="checkbox" className="switch" checked={settings.mcSound} onChange={e => setSettings({ mcSound: e.target.checked })} /> {t(lang, 'mcSound')}</label>
+          )}
         </div>
         <div className="card">
           <h2><UiIcon name="pick" size={24} />{t(lang, 'materialsDir')}</h2>
@@ -63,21 +68,19 @@ export function SettingsTab() {
         </div>
         <div className="card">
           <h2><UiIcon name="animation" size={24} />{t(lang, 'animations')}</h2>
-          <div className="seg">
-            {([['lite', 'animLite'], ['full', 'animFull'], ['off', 'animOff']] as const).map(([v, k]) => (
-              <button key={v} className={settings.anim === v ? 'on' : ''} onClick={() => setSettings({ anim: v })}>{t(lang, k)}</button>
-            ))}
-          </div>
-          <p className="muted small">{t(lang, settings.anim === 'full' ? 'animFullDesc' : settings.anim === 'off' ? 'animOffDesc' : 'animLiteDesc')}</p>
-          <div className="pathrow">
-            <button className={`btn ${settings.anim !== bootAnim ? 'primary' : ''}`} onClick={() => void relaunchApp()}><UiIcon name="reset" />{t(lang, 'relaunch')}</button>
-            {settings.anim !== bootAnim && <span className="muted small">{t(lang, 'relaunchHint')}</span>}
-          </div>
+          <label className="check"><input type="checkbox" className="switch" checked={settings.anim !== 'off'} onChange={e => setSettings({ anim: e.target.checked ? 'full' : 'off' })} /> {t(lang, 'animSwitch')}</label>
+          <p className="muted small">{t(lang, settings.anim === 'off' ? 'animOffDesc' : 'animFullDesc')}</p>
+          {settings.anim !== bootAnim && (
+            <div className="pathrow">
+              <button className="btn" onClick={() => void relaunchApp()}><UiIcon name="reset" />{t(lang, 'relaunch')}</button>
+              <span className="muted small">{t(lang, settings.anim === 'off' ? 'relaunchOff' : 'relaunchOn')}</span>
+            </div>
+          )}
         </div>
         <div className="card">
           <h2><UiIcon name="mini" size={24} />{t(lang, 'miniSettings')}</h2>
-          <label className="check"><input type="checkbox" checked={settings.hideMainOnMini} onChange={e => setSettings({ hideMainOnMini: e.target.checked })} /> {t(lang, 'hideMainOnMini')}</label>
-          <label className="check"><input type="checkbox" checked={settings.miniOnTop} onChange={e => setSettings({ miniOnTop: e.target.checked })} /> {t(lang, 'onTop')}</label>
+          <label className="check"><input type="checkbox" className="switch" checked={settings.hideMainOnMini} onChange={e => setSettings({ hideMainOnMini: e.target.checked })} /> {t(lang, 'hideMainOnMini')}</label>
+          <label className="check"><input type="checkbox" className="switch" checked={settings.miniOnTop} onChange={e => setSettings({ miniOnTop: e.target.checked })} /> {t(lang, 'onTop')}</label>
           <label className="check">{t(lang, 'opacity')}
             <input type="range" min={0.35} max={1} step={0.05} value={settings.miniOpacity} onChange={e => setSettings({ miniOpacity: Number(e.target.value) })} />
             {Math.round(settings.miniOpacity * 100)}%</label>

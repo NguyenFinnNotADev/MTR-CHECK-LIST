@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { usePop } from './motion';
 import { groupName, itemName } from '../core/db';
 import { num } from '../core/format';
 import { isCraftable } from '../core/raw';
@@ -119,6 +120,8 @@ function MiniItem({ it, map }: { it: ProjectItem; map?: GameMap }) {
   const lang = settings.lang;
   const [draft, setDraft] = useState<string | null>(null);
   const [showRaw, setShowRaw] = useState(false);
+  const icon = useRef<HTMLSpanElement>(null);
+  usePop(icon, it.collected);
   const stack = db!.items.get(it.key)?.stack ?? 64;
   const p = progress(it);
   const craftable = isCraftable(db!, it.key);
@@ -127,7 +130,7 @@ function MiniItem({ it, map }: { it: ProjectItem; map?: GameMap }) {
   return (
     <div className="mini-item">
       <div className="mini-row">
-        <Icon id={it.key} name={it.name} />
+        <span className="popwrap" ref={icon}><Icon id={it.key} name={it.name} /></span>
         <div className="mini-nm">
           <b>{itemName(db!, it.key, it.name, lang).main}</b>
           {note && <small className="mini-note"><UiIcon name="note" size={12} />{note}</small>}

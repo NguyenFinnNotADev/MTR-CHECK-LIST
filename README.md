@@ -58,13 +58,14 @@ Tool theo dõi thủ công, không đọc dữ liệu trong game. Bạn tự nh�
 - Hai giao diện Minecraft dùng font, nền, nút và icon thật của game, dựng từ file jar trên máy bạn.
 - Các giao diện còn lại dùng font **Segoe UI** của Windows, dễ đọc và có đủ dấu tiếng Việt.
 - Nhóm nguyên liệu chia ba phần: đã có farm, chưa xây farm, không farm được; mỗi nhóm ghi số loại đã đủ trên tổng số loại.
-- **Animation 3 mức**: Tắt / Ít / Full. Full có cuộn mượt với motion blur và hiệu ứng nổi, tốn RAM hơn.
+- **Animation bật/tắt** trong Cài đặt: nút nảy, viên chọn trượt, ô tìm kiếm nở ra, bảng mở mượt. Tắt thì nhẹ RAM hơn khoảng 110 MB.
+- Hai giao diện Minecraft có chuyển động như trong game và tiếng click của game (bật/tắt được).
 - Màn hình loading khi mở app, màn hình "Đang lưu…" khi tắt để không mất dữ liệu.
 
 ### Nhẹ và an toàn dữ liệu
 - **Portable**: dữ liệu nằm cạnh file exe. Copy cả thư mục sang máy khác là dùng được.
 - Ghi file an toàn (atomic) và giữ 10 bản backup tự động. Có xuất / nhập file sao lưu.
-- Tối ưu RAM: khoảng 140 MB ở chế độ Ít/Tắt. Khi thu nhỏ cửa sổ, WebView được hạ mức dùng bộ nhớ.
+- Tối ưu RAM: khoảng 140 MB khi tắt animation. Khi thu nhỏ cửa sổ, WebView được hạ mức dùng bộ nhớ.
 
 ## Cài đặt và sử dụng
 
@@ -103,7 +104,7 @@ Dữ liệu item, công thức và icon được dựng từ file jar Minecraft 
 
 ```powershell
 node scripts/prepare-assets.mjs   # lấy model, texture, công thức, file ngôn ngữ vi_vn từ jar 1.21.11
-npm run data                      # build-db → build-icons → font + nền Minecraft → validate-db
+npm run data                      # build-db → build-icons → font, nền, tiếng click Minecraft → validate-db
 ```
 
 - Nhóm item và danh sách farm biên soạn tay nằm ở `curated/catalog.mjs`.
@@ -137,7 +138,7 @@ Mã nguồn phát hành theo giấy phép [MIT](LICENSE). MTR Check list là d�
 - Raw-material breakdown for craftable items, per item and per group, with stack and shulker conversion.
 - Several projects and maps: tick the farms you own per map, notes per map for items and farms, a farm-priority plan and daily history.
 - An always-on-top **mini window** for the items you are collecting, synced with the main window.
-- 5 themes (light, dark, Minecraft light / dark, Liquid Glass), EN / VI / bilingual item names, and three animation levels.
+- 5 themes (light, dark, Minecraft light / dark, Liquid Glass), EN / VI / bilingual item names, and animations you can switch off.
 - Portable data next to the exe, atomic saves and 10 automatic backups, about 140 MB RAM.
 
 **Use:** download the release zip and unzip it. In game, use Litematica → Material List → *Write to file*. Then open `MTR Check list.exe` → *Pick Litematica file…*.

@@ -1,5 +1,5 @@
 import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
-import { tweenNumber } from './motion';
+import { animOn, isMc, tweenNumber, usePop, usePresence } from './motion';
 import { farmName, groupName, itemName } from '../core/db';
 import { formatQty, num, pct, shulkers } from '../core/format';
 import { isCraftable, rawMaterials, rawTree, type RawNode } from '../core/raw';
@@ -9,6 +9,7 @@ import { buildView, groupRawTotals, projectQty, type ViewGroup } from '../core/v
 import { t } from '../i18n';
 import { useStore } from '../store';
 import { ClassifyDialog, Confirm, Dialog, Prompt } from './Dialogs';
+import { Glide } from './Glide';
 import { Icon, Slot, UiIcon } from './Icon';
 import { useLens } from './lens';
 import { SearchBox } from './SearchBox';
@@ -81,18 +82,18 @@ export function Materials({ project }: { project: Project }) {
           <ProjectMenu project={project} />
         </div>
         <div className="prog">
-          <b>{pct(ratio)}</b>
+          <CountUp value={Math.floor(ratio * 1000)} fmt={v => `${v / 10}%`} />
           <div className="bar"><i style={{ width: `${ratio * 100}%` }} /></div>
           <span>{num(have)} / {num(total)} {t(lang, 'blocks')} · {view.counts.done} / {view.counts.all} {t(lang, 'types')}</span>
         </div>
       </header>
       <div className="tools">
         <SearchBox lang={lang} value={search} onChange={setSearch} placeholder={t(lang, 'search')} />
-        <div className="seg">
+        <Glide className="seg">
           {(['all', ...STATUSES] as const).map(f => (
             <button key={f} className={settings.statusFilter === f ? 'on' : ''} onClick={() => setSettings({ statusFilter: f })}>{t(lang, f)} <em>{view.counts[f]}</em></button>
           ))}
-        </div>
+        </Glide>
         <div className="sortbox">
           <select value={settings.sort} title={t(lang, 'sortBy')} aria-label={t(lang, 'sortBy')} onChange={e => setSettings({ sort: e.target.value as SortMode })}>
             {sorts.map(([m, k]) => <option key={m} value={m}>{t(lang, k)}</option>)}
@@ -226,6 +227,7 @@ const GroupCard = memo(function GroupCard({ g, map, owned }: { g: ViewGroup; map
   const id = (owned ? 'o-' : '') + g.key;
   const closed = !!closedGroups[id] && !search; // search results are never hidden
   const open = !closed && !!openGroups[id];
+  const body = usePresence(!closed, 240);
   const asked = askFarm ? db!.farms.get(askFarm) : undefined;
   const askedOwned = !!askFarm && !!map?.ownedFarms.includes(askFarm);
   return (
@@ -264,8 +266,10 @@ const GroupCard = memo(function GroupCard({ g, map, owned }: { g: ViewGroup; map
         <Confirm lang={lang} safe text={`${farmName(asked, lang)}: ${t(lang, askedOwned ? 'farmAskNotOwned' : 'farmAskOwned')} ${map.name}.`}
           yes={t(lang, askedOwned ? 'unmarkOwned' : 'markOwned')} onYes={() => toggleFarm(map.id, asked.id)} onClose={() => setAskFarm(null)} />
       )}
+      {body.mounted && <div className={`gbody ${body.closing ? 'closing' : ''}`}>
       {open && <GroupRaw items={g.items} />}
-      {!closed && g.items.map((it, i) => <ItemRow key={it.key} it={it} map={map} idx={i} />)}
+      {g.items.map((it, i) => <ItemRow key={it.key} it={it} map={map} idx={i} />)}
+      </div>}
     </section>
   );
 });
@@ -302,6 +306,22 @@ const ItemRow = memo(function ItemRow({ it, map, idx = 0 }: { it: ProjectItem; m
   const celebrate = useStore(s => it.status === 'done' && s.justDone?.key === it.key && Date.now() - s.justDone.at < 1500);
   const lang = settings.lang;
   const [editNote, setEditNote] = useState(false);
+  const panel = usePresence(open, 220);
+  const slot = useRef<HTMLDivElement>(null);
+  usePop(slot, it.collected);
+  // finished rows slide away first, then move to the owned zone
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => setLeaving(false), [it.status]);
+  const toggleDone = () => {
+    if (leaving) return;
+    if (it.status === 'done') setItemStatus(it.key, it.collected > 0 ? 'collecting' : 'none');
+    else if (animOn() && !isMc()) {
+      setLeaving(true);
+      const build = settings.currentProject;
+      setTimeout(() => { if (useStore.getState().settings.currentProject === build) setItemStatus(it.key, 'done'); }, 420);
+    }
+    else setItemStatus(it.key, 'done');
+  };
   const name = itemName(db!, it.key, it.name, lang);
   const stack = stackOf(db!, it.key);
   const sub = formatQty(it.total, stack);
@@ -309,7 +329,7 @@ const ItemRow = memo(function ItemRow({ it, map, idx = 0 }: { it: ProjectItem; m
   const done = it.status === 'done';
   const note = map?.itemNotes?.[it.key];
   return (
-    <div className={`row ${it.status} ${open ? 'open' : ''} ${picked ? 'picked' : ''} ${celebrate ? 'celebrate' : ''}`} style={{ '--i': Math.min(idx, 16) } as React.CSSProperties}
+    <div className={`row ${it.status} ${open ? 'open' : ''} ${picked ? 'picked' : ''} ${celebrate ? 'celebrate' : ''} ${leaving ? 'leaving' : ''}`} style={{ '--i': Math.min(idx, 16) } as React.CSSProperties}
       data-key={it.key} tabIndex={0} aria-label={name.main}
       onClick={e => { if (e.ctrlKey || e.shiftKey) pickRow(it.key, e.shiftKey); else toggleItem(it.key); }}
       onKeyDown={e => {
@@ -324,7 +344,7 @@ const ItemRow = memo(function ItemRow({ it, map, idx = 0 }: { it: ProjectItem; m
       }}>
       <input type="checkbox" className="pick" checked={picked} title={t(lang, 'selectHint')} aria-label={`${t(lang, 'selectItem')}: ${name.main}`}
         onClick={e => e.stopPropagation()} onChange={e => pickRow(it.key, (e.nativeEvent as MouseEvent).shiftKey)} />
-      <div className="slotwrap"><Slot id={it.key} name={it.name} />{celebrate && <span className="burst">{Array.from({ length: 8 }, (_, k) => <i key={k} />)}</span>}</div>
+      <div className="slotwrap" ref={slot}><Slot id={it.key} name={it.name} />{celebrate && <span className="burst">{Array.from({ length: 8 }, (_, k) => <i key={k} />)}</span>}</div>
       <div className="nm">
         <b title={name.main}>{name.main}
           {map && <button className={`notebtn ${note ? 'has' : ''}`} title={t(lang, 'itemNoteTitle')}
@@ -343,16 +363,16 @@ const ItemRow = memo(function ItemRow({ it, map, idx = 0 }: { it: ProjectItem; m
       <div className="got">
         {!done && (it.collected > 0 || it.status === 'collecting') && <><div className="pb"><i style={{ width: `${p * 100}%` }} /></div><small>{num(it.collected)} · {pct(p)}</small></>}
       </div>
-      <button className={`donebtn ${done ? 'on' : ''}`} aria-pressed={done} title={t(lang, 'done')} aria-label={`${t(lang, 'done')}: ${name.main}`}
-        onClick={e => { e.stopPropagation(); setItemStatus(it.key, !done ? 'done' : it.collected > 0 ? 'collecting' : 'none'); }}><UiIcon name="check" size={16} /></button>
-      {open && <CollectPanel it={it} stack={stack} />}
+      <button className={`donebtn ${done || leaving ? 'on' : ''}`} aria-pressed={done} title={t(lang, 'done')} aria-label={`${t(lang, 'done')}: ${name.main}`}
+        onClick={e => { e.stopPropagation(); toggleDone(); }}><UiIcon name="check" size={16} /></button>
+      {panel.mounted && <div className={`fold ${panel.closing ? 'closing' : ''}`}><CollectPanel it={it} stack={stack} /></div>}
     </div>
   );
 });
 
-/** Big number: bumps on change (lite); counts up/down smoothly (full). */
-function CountUp({ value }: { value: number }) {
-  const full = useStore(s => s.bootAnim) === 'full';
+/** Big number that counts up or down to its new value. */
+function CountUp({ value, fmt = num }: { value: number; fmt?: (v: number) => string }) {
+  const full = useStore(s => s.settings.anim) !== 'off';
   const [shown, setShown] = useState(value);
   const prev = useRef(value);
   useEffect(() => {
@@ -361,7 +381,7 @@ function CountUp({ value }: { value: number }) {
     prev.current = value;
     return tweenNumber(from, value, 380, setShown);
   }, [value, full]);
-  return <b key={full ? undefined : value} className="bump">{num(full ? shown : value)}</b>;
+  return <b>{fmt(full ? shown : value)}</b>;
 }
 
 /** Expanded panel for a collecting row: progress card (left) + raw materials table (right). */
@@ -378,9 +398,9 @@ function CollectPanel({ it, stack }: { it: ProjectItem; stack: number }) {
   return (
     <div className="cpanel" onClick={e => e.stopPropagation()}>
       <div className="ccard prog-card">
-        <div className="seg" role="group" aria-label={t(lang, 'status')}>
+        <Glide className="seg" role="group" aria-label={t(lang, 'status')}>
           {STATUSES.map(s => <button key={s} className={it.status === s ? 'on' : ''} aria-pressed={it.status === s} onClick={() => setItemStatus(it.key, s)}>{t(lang, s)}</button>)}
-        </div>
+        </Glide>
         <div className="big"><CountUp value={it.collected} /><span>/ {num(it.total)}</span><em>{pct(p)}</em></div>
         <div className="pb"><i style={{ width: `${p * 100}%` }} /></div>
         <div className="ctl">

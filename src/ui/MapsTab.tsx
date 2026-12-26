@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { useStore } from '../store';
 import { Dialog, Prompt } from './Dialogs';
 import { SearchBox } from './SearchBox';
+import { Glide } from './Glide';
 import { Slot, UiIcon } from './Icon';
 
 export function MapsTab() {
@@ -55,11 +56,11 @@ export function MapsTab() {
           <p className="muted" style={{ marginTop: 0 }}>{t(lang, 'farmHint')} ({map.ownedFarms.length}/{farms.length})</p>
           <div className="tools">
             <SearchBox lang={lang} value={q} onChange={setQ} placeholder={t(lang, 'searchFarm')} />
-            <div className="seg">
+            <Glide className="seg">
               {([['all', 'all'], ['owned', 'ownedFarm'], ['missing', 'notOwnedFarm']] as const).map(([v, k]) => (
                 <button key={v} className={show === v ? 'on' : ''} onClick={() => setShow(v)}>{t(lang, k)}</button>
               ))}
-            </div>
+            </Glide>
           </div>
           {!sections.length && <p className="muted">{t(lang, 'noFarmMatch')}</p>}
           {sections.map(sec => <Fragment key={sec.title}>

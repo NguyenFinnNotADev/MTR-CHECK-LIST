@@ -1,4 +1,35 @@
-// "Full" animation level: inertial smooth scrolling with a light vertical motion blur.
+import { useEffect, useRef, useState, type RefObject } from 'react';
+
+export const animOn = () => document.documentElement.dataset.anim !== 'off';
+export const isMc = () => document.documentElement.dataset.theme?.startsWith('mc') ?? false;
+
+/** Damped spring, the same curve as --spring in motion.css. */
+export const SPRING = 'linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.108 24%, 1.112, 1.104 30%, 1.04 39%, 1.01 43%, .985 51%, .982 57%, .998 70%, 1.002 77%, 1)';
+
+/** Keep something mounted for `ms` after it closes, so it can animate out. */
+export function usePresence(open: boolean, ms: number): { mounted: boolean; closing: boolean } {
+  const [late, setLate] = useState(open);
+  useEffect(() => {
+    if (open) { setLate(true); return; }
+    const h = setTimeout(() => setLate(false), animOn() && !isMc() ? ms : 0);
+    return () => clearTimeout(h);
+  }, [open, ms]);
+  return { mounted: open || late, closing: !open && late };
+}
+
+/** Squash an icon when `value` changes; the Minecraft themes use the game's hotbar pick-up pop. */
+export function usePop(ref: RefObject<HTMLElement | null>, value: number) {
+  const before = useRef(value);
+  useEffect(() => {
+    if (before.current === value) return;
+    before.current = value;
+    if (!animOn()) return;
+    if (isMc()) ref.current?.animate([{ scale: '.5 1.5' }, { scale: '1 1' }], { duration: 250 });
+    else ref.current?.animate([{ scale: '1 1' }, { scale: '1.28 .74', offset: 0.22 }, { scale: '.88 1.16', offset: 0.48 }, { scale: '1.06 .95', offset: 0.72 }, { scale: '1 1' }], { duration: 460, easing: 'ease-out' });
+  }, [ref, value]);
+}
+
+// Inertial smooth scrolling with a light vertical motion blur.
 // One global wheel listener drives whichever scroll container is under the cursor.
 
 const SCROLLERS = '.scroll, .page, .mini-list, .dialog';
@@ -37,7 +68,7 @@ function step(a: Anim) {
 }
 
 function onWheel(e: WheelEvent) {
-  if (e.ctrlKey || e.defaultPrevented) return;
+  if (e.ctrlKey || e.defaultPrevented || !animOn()) return;
   const el = (e.target as HTMLElement | null)?.closest<HTMLElement>(SCROLLERS);
   if (!el || el.scrollHeight <= el.clientHeight + 1) return;
   // let inner scrollables (selects, raw tables…) handle their own wheel
@@ -50,7 +81,7 @@ function onWheel(e: WheelEvent) {
 }
 
 let installed = false;
-export function installFullMotion() {
+export function installSmoothScroll() {
   if (installed) return;
   installed = true;
   ensureFilter();
@@ -62,7 +93,7 @@ export function installFullMotion() {
   }, true);
 }
 
-/** Tween a number for "full" mode (returns cancel). */
+/** Tween a number (returns cancel). */
 export function tweenNumber(from: number, to: number, ms: number, cb: (v: number) => void) {
   const t0 = performance.now();
   let raf = 0;

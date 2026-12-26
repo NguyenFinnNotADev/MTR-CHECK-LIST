@@ -271,23 +271,20 @@ fn find_litematica_dirs() -> Vec<String> {
     out
 }
 
-/// Animation level saved in data\app.json ("off" | "lite" | "full"); read once at launch.
-fn anim_level() -> &'static str {
-    static LVL: OnceLock<String> = OnceLock::new();
-    LVL.get_or_init(|| {
+/// Whether the saved settings need the GPU: animations on, or the Liquid Glass theme (blur). Read once at launch.
+fn needs_gpu() -> bool {
+    static GPU: OnceLock<bool> = OnceLock::new();
+    *GPU.get_or_init(|| {
         let txt = fs::read_to_string(app_dir().join("data").join("app.json")).unwrap_or_default();
         let v: serde_json::Value = serde_json::from_str(&txt).unwrap_or(serde_json::Value::Null);
-        match v.get("anim").and_then(|a| a.as_str()) {
-            Some(s @ ("off" | "lite" | "full")) => s.to_string(),
-            _ if v.get("animations").and_then(|a| a.as_bool()) == Some(false) => "off".into(),
-            _ => "lite".into(),
-        }
+        let is = |k: &str, val: &str| v.get(k).and_then(|a| a.as_str()) == Some(val);
+        is("theme", "glass") || !(is("anim", "off") || v.get("animations").and_then(|a| a.as_bool()) == Some(false))
     })
 }
 
 /// WebView2 flags shared by both windows (same user-data folder ⇒ identical flags required).
 /// Tauri's defaults + fewer background services + one renderer for main and mini.
-/// "off"/"lite" draw on the CPU (no ~110 MB GPU process); "full" keeps the GPU for blur/motion.
+/// Without animations the page is drawn on the CPU, which saves the ~110 MB GPU process.
 fn browser_args() -> &'static str {
     static ARGS: OnceLock<String> = OnceLock::new();
     ARGS.get_or_init(|| {
@@ -296,7 +293,7 @@ fn browser_args() -> &'static str {
              --disable-background-networking --disable-component-update --disable-sync --disable-default-apps --no-first-run \
              --renderer-process-limit=1 --disable-breakpad --js-flags=--max-old-space-size=160",
         );
-        if anim_level() != "full" {
+        if !needs_gpu() {
             a.push_str(" --disable-gpu --disable-gpu-compositing --disable-software-rasterizer");
         }
         a
@@ -326,6 +323,7 @@ fn mime(p: &Path) -> &'static str {
     match p.extension().and_then(|e| e.to_str()).unwrap_or("") {
         "png" => "image/png",
         "ttf" => "font/ttf",
+        "ogg" => "audio/ogg",
         "json" => "application/json",
         _ => "application/octet-stream",
     }

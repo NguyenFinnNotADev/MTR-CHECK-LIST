@@ -1,4 +1,4 @@
-// Minecraft themes: font, backgrounds, button and slot sprites from the 1.21.11 jar → <app>/icons/ui/mc/
+// Minecraft themes: font, backgrounds, widget sprites and click sound from game version 1.21.11 → <app>/icons/ui/mc/
 // Like the item icons these are Mojang's, so they are built on your PC and never committed.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,9 +12,12 @@ fs.mkdirSync(OUT, { recursive: true });
 
 const files = {
   button: 'gui/sprites/widget/button', button_highlighted: 'gui/sprites/widget/button_highlighted', slot: 'gui/sprites/container/slot',
+  slot_highlight: 'gui/sprites/container/slot_highlight_front', toast: 'gui/sprites/toast/advancement',
+  ...Object.fromEntries(['checkbox', 'checkbox_highlighted', 'checkbox_selected', 'checkbox_selected_highlighted', 'slider', 'slider_handle', 'slider_handle_highlighted'].map(n => [n, `gui/sprites/widget/${n}`])),
   'bg-light': 'block/birch_planks', 'bg-dark': 'block/dirt',
 };
 for (const [name, tex] of Object.entries(files)) fs.copyFileSync(path.join(MC, 'textures', `${tex}.png`), path.join(OUT, `${name}.png`));
+fs.copyFileSync(path.join(SRC, 'mc-assets', 'sounds', 'click.ogg'), path.join(OUT, 'click.ogg'));
 
 // ---------- bitmap font → TrueType, one square per pixel ----------
 const PX = 100, UPM = 8 * PX; // font-size 16px = 2 screen pixels per font pixel

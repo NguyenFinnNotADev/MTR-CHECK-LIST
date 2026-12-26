@@ -5,7 +5,8 @@ import { closeMiniWindow, isMini, onAppEvent, pickMaterialList, quitApp } from '
 import { flushNow, wait } from '../store';
 import { applyTheme } from './theme';
 import { BusyOverlay, hideSplash } from './Busy';
-import { installFullMotion } from './motion';
+import { installClickSound } from './clickSound';
+import { installSmoothScroll } from './motion';
 import { Mini } from './Mini';
 import { PlanTab } from './PlanTab';
 import { useStore } from '../store';
@@ -35,6 +36,7 @@ async function loadDemo() {
   }
   const p: Record<string, unknown> = {};
   if (q.get('theme')) p.theme = q.get('theme');
+  if (q.get('anim')) p.anim = q.get('anim');
   if (q.get('lang')) p.lang = q.get('lang');
   useStore.getState().setSettings(p);
   if (q.get('tab')) useStore.getState().setTab(q.get('tab') as never);
@@ -42,7 +44,7 @@ async function loadDemo() {
 }
 
 export function App() {
-  const { ready, error, saveError, settings, projects, tab, init, importList, busy, bootAnim } = useStore();
+  const { ready, error, saveError, settings, projects, tab, init, importList, busy } = useStore();
   const [pending, setPending] = useState<{ parsed: ParsedList; archived?: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const lang = settings.lang;
@@ -51,21 +53,20 @@ export function App() {
     const t0 = performance.now();
     void init().then(() => {
       if (import.meta.env.DEV && location.search.includes('demo')) void loadDemo();
-      const anim = useStore.getState().bootAnim;
-      const q = import.meta.env.DEV ? new URLSearchParams(location.search).get('anim') : null;
-      const level = (q as typeof anim | null) ?? anim;
-      document.documentElement.dataset.anim = level;
-      if (level === 'full') installFullMotion();
+      installSmoothScroll();
+      installClickSound();
+      const off = useStore.getState().settings.anim === 'off';
       // keep the splash up a moment so it reads as a screen, not a flicker
-      const min = level === 'off' ? 0 : isMini ? 250 : 650;
-      setTimeout(() => hideSplash(level === 'off'), Math.max(0, min - (performance.now() - t0)));
+      const min = off ? 0 : isMini ? 250 : 650;
+      setTimeout(() => hideSplash(off), Math.max(0, min - (performance.now() - t0)));
     });
   }, [init]);
+  useEffect(() => { document.documentElement.dataset.anim = settings.anim; }, [settings.anim]);
   useEffect(() => { if (ready) applyTheme(settings.theme); }, [ready, settings.theme]);
   useEffect(() => { if (toast) { const h = setTimeout(() => setToast(null), 4000); return () => clearTimeout(h); } }, [toast]);
   // save-before-close flows (Rust asks, the page saves with a visible screen, then confirms)
   useEffect(() => {
-    const pause = () => wait(useStore.getState().bootAnim === 'off' ? 0 : 450);
+    const pause = () => wait(useStore.getState().settings.anim === 'off' ? 0 : 450);
     void onAppEvent('mtr-quit', async () => {
       if (!isMini) useStore.getState().setBusy('saving');
       await flushNow();
@@ -97,7 +98,7 @@ export function App() {
   if (isMini) return <><Mini /><UndoToast />{busy && <BusyOverlay kind={busy} lang={lang} />}</>;
   const project = settings.currentProject ? projects[settings.currentProject] : undefined;
   return (
-    <div className={`app anim-${bootAnim}`}>
+    <div className="app">
       <Sidebar onPick={pick} />
       <main className="main">
         {tab === 'materials' && (project ? <Materials project={project} /> : (

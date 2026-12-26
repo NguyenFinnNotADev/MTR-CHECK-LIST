@@ -4,6 +4,7 @@ import { num, shulkers } from '../core/format';
 import { buildFarmPlan, type FarmPlan } from '../core/plan';
 import { t } from '../i18n';
 import { useStore } from '../store';
+import { Glide } from './Glide';
 import { Icon, Slot, UiIcon } from './Icon';
 
 export function PlanTab() {
@@ -23,9 +24,9 @@ export function PlanTab() {
     <div className="page" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
       <div className="tools" style={{ padding: 0 }}>
         <span className="muted" style={{ fontWeight: 800 }}>{t(lang, 'map')}:</span>
-        <div className="seg">
+        <Glide className="seg">
           {maps.map(m => <button key={m.id} className={m.id === map.id ? 'on' : ''} onClick={() => selectMap(m.id)}>{m.name}</button>)}
-        </div>
+        </Glide>
       </div>
 
       {!plans.length && <div className="card"><p className="muted">{t(lang, 'planEmpty')}</p></div>}

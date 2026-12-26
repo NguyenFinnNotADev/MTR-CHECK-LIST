@@ -60,7 +60,7 @@ export function UndoToast() {
   const { undo, clearUndo, settings } = useStore();
   useEffect(() => { if (undo) { const h = setTimeout(clearUndo, 8000); return () => clearTimeout(h); } }, [undo, clearUndo]);
   if (!undo) return null;
-  return <div className="undo" role="status"><span>{undo.text}</span><button onClick={undo.run}>{t(settings.lang, 'undo')}</button></div>;
+  return <div className="undo" role="status" key={undo.at}><span>{undo.text}</span><button onClick={undo.run}>{t(settings.lang, 'undo')}</button></div>;
 }
 
 /** Pick name + map for a freshly parsed list. */

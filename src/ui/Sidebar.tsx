@@ -2,6 +2,7 @@ import { pct } from '../core/format';
 import { projectQty } from '../core/view';
 import { t } from '../i18n';
 import { useStore, type Tab } from '../store';
+import { Glide } from './Glide';
 import { UiIcon, type UiIconName } from './Icon';
 
 export function Sidebar({ onPick }: { onPick: () => void }) {
@@ -16,11 +17,11 @@ export function Sidebar({ onPick }: { onPick: () => void }) {
         <img src="/logo.png" alt="" draggable={false} />
         <div>MTR Check list<small>{t(lang, 'appSub')}</small></div>
       </div>
-      <nav className="tabs">
+      <Glide nav className="tabs">
         {tabs.map(([id, k, ic]) => (
           <button key={id} className={`tab ${tab === id ? 'on' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}><UiIcon name={ic} />{t(lang, k)}</button>
         ))}
-      </nav>
+      </Glide>
       <h2>{t(lang, 'builds')}</h2>
       <button className="btn" onClick={onPick}><UiIcon name="pick" />{t(lang, 'pickFile')}</button>
       {maps.map(m => {
@@ -33,7 +34,7 @@ export function Sidebar({ onPick }: { onPick: () => void }) {
               const { ratio } = projectQty(p);
               return (
                 <button key={p.id} className={`proj ${p.id === settings.currentProject && tab === 'materials' ? 'on' : ''}`} onClick={() => selectProject(p.id)} title={p.name}>
-                  <b>{p.name}</b>
+                  <b><span className="marquee">{p.name}</span></b>
                   <span>{p.items.length} {t(lang, 'types')} · {pct(ratio)}</span>
                   <div className="bar"><i style={{ width: `${ratio * 100}%` }} /></div>
                 </button>
