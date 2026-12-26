@@ -7,8 +7,9 @@ import { missingQty, progress } from '../core/state';
 import type { DbGroup, GameMap, ProjectItem } from '../core/types';
 import { t } from '../i18n';
 import * as io from '../platform';
-import { useStore } from '../store';
+import { usePick, useStore } from '../store';
 import { RawTable } from './Materials';
+import { Bar } from './Bar';
 import { Icon, UiIcon } from './Icon';
 import { applyTheme } from './theme';
 
@@ -24,7 +25,7 @@ const perceived = (v: number) => Math.sqrt(Math.min(1, Math.max(0, v)));
 interface MiniGroup { g: DbGroup; collecting: ProjectItem[]; others: ProjectItem[] }
 
 export function Mini() {
-  const { db, projects, maps, settings, setSettings, selectProject } = useStore();
+  const { db, projects, maps, settings, setSettings, selectProject } = usePick('db', 'projects', 'maps', 'settings', 'setSettings', 'selectProject');
   const lang = settings.lang;
   const project = settings.currentProject ? projects[settings.currentProject] : undefined;
   const map = maps.find(m => m.id === project?.mapId);
@@ -116,7 +117,7 @@ export function Mini() {
 }
 
 function MiniItem({ it, map }: { it: ProjectItem; map?: GameMap }) {
-  const { db, settings, setItemCollected, setItemStatus } = useStore();
+  const { db, settings, setItemCollected, setItemStatus } = usePick('db', 'settings', 'setItemCollected', 'setItemStatus');
   const lang = settings.lang;
   const [draft, setDraft] = useState<string | null>(null);
   const [showRaw, setShowRaw] = useState(false);
@@ -134,7 +135,7 @@ function MiniItem({ it, map }: { it: ProjectItem; map?: GameMap }) {
         <div className="mini-nm">
           <b>{itemName(db!, it.key, it.name, lang).main}</b>
           {note && <small className="mini-note"><UiIcon name="note" size={12} />{note}</small>}
-          <div className="pb"><i style={{ width: `${p * 100}%` }} /></div>
+          <Bar value={p} />
         </div>
         <span className="mini-qty"><span key={it.collected} className="bumpable">{num(it.collected)}</span><small>/ {num(it.total)}</small></span>
       </div>

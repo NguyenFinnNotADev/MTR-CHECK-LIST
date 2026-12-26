@@ -6,10 +6,10 @@ import { flushNow, wait } from '../store';
 import { applyTheme } from './theme';
 import { BusyOverlay, hideSplash } from './Busy';
 import { installClickSound } from './clickSound';
-import { installSmoothScroll } from './motion';
+import { installIdle, installSmoothScroll } from './motion';
 import { Mini } from './Mini';
 import { PlanTab } from './PlanTab';
-import { useStore } from '../store';
+import { usePick, useStore } from '../store';
 import { ImportDialog, UndoToast } from './Dialogs';
 import { Icon, UiIcon } from './Icon';
 import { MapsTab } from './MapsTab';
@@ -44,7 +44,7 @@ async function loadDemo() {
 }
 
 export function App({ decor: Decor }: { decor?: ComponentType }) {
-  const { ready, error, saveError, settings, projects, tab, init, importList, busy } = useStore();
+  const { ready, error, saveError, settings, projects, tab, init, importList, busy } = usePick('ready', 'error', 'saveError', 'settings', 'projects', 'tab', 'init', 'importList', 'busy');
   const [pending, setPending] = useState<{ parsed: ParsedList; archived?: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const lang = settings.lang;
@@ -54,10 +54,11 @@ export function App({ decor: Decor }: { decor?: ComponentType }) {
     void init().then(() => {
       if (import.meta.env.DEV && location.search.includes('demo')) void loadDemo();
       installSmoothScroll();
+      installIdle();
       installClickSound();
       const off = useStore.getState().settings.anim === 'off';
       // keep the splash up a moment so it reads as a screen, not a flicker
-      const min = off ? 0 : isMini ? 250 : 650;
+      const min = off ? 0 : isMini ? 100 : 200;
       setTimeout(() => hideSplash(off), Math.max(0, min - (performance.now() - t0)));
     });
   }, [init]);
@@ -66,7 +67,7 @@ export function App({ decor: Decor }: { decor?: ComponentType }) {
   useEffect(() => { if (toast) { const h = setTimeout(() => setToast(null), 4000); return () => clearTimeout(h); } }, [toast]);
   // save-before-close flows (Rust asks, the page saves with a visible screen, then confirms)
   useEffect(() => {
-    const pause = () => wait(useStore.getState().settings.anim === 'off' ? 0 : 450);
+    const pause = () => wait(useStore.getState().settings.anim === 'off' ? 0 : 150);
     void onAppEvent('mtr-quit', async () => {
       if (!isMini) useStore.getState().setBusy('saving');
       await flushNow();

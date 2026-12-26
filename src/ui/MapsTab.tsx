@@ -2,14 +2,14 @@ import { Fragment, useMemo, useState } from 'react';
 import { farmName, fold } from '../core/db';
 import { buildFarmPlan } from '../core/plan';
 import { t } from '../i18n';
-import { useStore } from '../store';
+import { usePick } from '../store';
 import { Dialog, Prompt } from './Dialogs';
 import { SearchBox } from './SearchBox';
 import { Glide } from './Glide';
 import { Slot, UiIcon } from './Icon';
 
 export function MapsTab() {
-  const { db, maps, projects, settings, selectedMap, selectMap, addMap, renameMap, deleteMap, toggleFarm, setFarmNote } = useStore();
+  const { db, maps, projects, settings, selectedMap, selectMap, addMap, renameMap, deleteMap, toggleFarm, setFarmNote } = usePick('db', 'maps', 'projects', 'settings', 'selectedMap', 'selectMap', 'addMap', 'renameMap', 'deleteMap', 'toggleFarm', 'setFarmNote');
   const lang = settings.lang;
   const map = maps.find(m => m.id === selectedMap) ?? maps[0];
   const [dlg, setDlg] = useState<null | 'add' | 'rename' | 'delete'>(null);

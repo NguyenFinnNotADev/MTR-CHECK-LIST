@@ -341,7 +341,7 @@ fn main() {
                 (true, Ok(p)) if p.is_file() => match fs::read(&p) {
                     Ok(b) => Response::builder()
                         .header("Content-Type", mime(&p))
-                        .header("Cache-Control", "no-cache")
+                        .header("Cache-Control", "max-age=3600")
                         .header("Access-Control-Allow-Origin", "*") // fonts are always fetched with CORS
                         .body(b)
                         .unwrap(),

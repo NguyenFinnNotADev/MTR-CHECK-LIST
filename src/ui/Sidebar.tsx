@@ -2,12 +2,13 @@ import { FURINA } from '../core/types';
 import { pct } from '../core/format';
 import { projectQty } from '../core/view';
 import { t } from '../i18n';
-import { useStore, type Tab } from '../store';
+import { usePick, type Tab } from '../store';
 import { Glide } from './Glide';
+import { Bar } from './Bar';
 import { UiIcon, type UiIconName } from './Icon';
 
 export function Sidebar({ onPick }: { onPick: () => void }) {
-  const { maps, projects, settings, tab, setTab, selectProject } = useStore();
+  const { maps, projects, settings, tab, setTab, selectProject } = usePick('maps', 'projects', 'settings', 'tab', 'setTab', 'selectProject');
   const lang = settings.lang;
   const tabs: [Tab, Parameters<typeof t>[1], UiIconName][] = [
     ['materials', 'tabMaterials', 'materials'], ['plan', 'tabPlan', 'plan'], ['maps', 'tabMaps', 'maps'], ['settings', 'tabSettings', 'settings'],
@@ -37,7 +38,7 @@ export function Sidebar({ onPick }: { onPick: () => void }) {
                 <button key={p.id} className={`proj ${p.id === settings.currentProject && tab === 'materials' ? 'on' : ''}`} onClick={() => selectProject(p.id)} title={p.name}>
                   <b><span className="marquee">{p.name}</span></b>
                   <span>{p.items.length} {t(lang, 'types')} · {pct(ratio)}</span>
-                  <div className="bar"><i style={{ width: `${ratio * 100}%` }} /></div>
+                  <Bar className="bar" value={ratio} />
                 </button>
               );
             })}

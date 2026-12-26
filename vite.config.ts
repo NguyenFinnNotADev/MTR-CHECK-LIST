@@ -23,6 +23,8 @@ const serveAppFiles = (): Plugin => ({
 
 export default defineConfig({
   plugins: [react(), serveAppFiles()],
+  // always defined, so checks against it are settled at build time
+  define: { 'import.meta.env.VITE_EDITION': JSON.stringify(process.env.VITE_EDITION ?? '') },
   clearScreen: false,
   server: { port: 1420, strictPort: true },
   build: { target: 'es2022', outDir: 'dist', emptyOutDir: true, chunkSizeWarningLimit: 1000 },

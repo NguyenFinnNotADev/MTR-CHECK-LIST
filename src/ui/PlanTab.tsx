@@ -3,12 +3,12 @@ import { farmName, itemName } from '../core/db';
 import { num, shulkers } from '../core/format';
 import { buildFarmPlan, type FarmPlan } from '../core/plan';
 import { t } from '../i18n';
-import { useStore } from '../store';
+import { usePick } from '../store';
 import { Glide } from './Glide';
 import { Icon, Slot, UiIcon } from './Icon';
 
 export function PlanTab() {
-  const { db, maps, projects, settings, selectedMap, selectMap, toggleFarm, setFarmNote, selectProject } = useStore();
+  const { db, maps, projects, settings, selectedMap, selectMap, toggleFarm, setFarmNote, selectProject } = usePick('db', 'maps', 'projects', 'settings', 'selectedMap', 'selectMap', 'toggleFarm', 'setFarmNote', 'selectProject');
   const lang = settings.lang;
   const curMapId = settings.currentProject ? projects[settings.currentProject]?.mapId : undefined;
   const map = maps.find(m => m.id === (selectedMap ?? curMapId)) ?? maps.find(m => m.id === curMapId) ?? maps[0];

@@ -3,6 +3,52 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 export const animOn = () => document.documentElement.dataset.anim !== 'off';
 export const isMc = () => document.documentElement.dataset.theme?.startsWith('mc') ?? false;
 
+// Idle = another window is active (the game, usually) or nothing was touched for a while.
+const REST_AFTER = 20_000;
+const watchers = new Set<(idle: boolean) => void>();
+let idle = false;
+export function watchIdle(fn: (idle: boolean) => void) {
+  watchers.add(fn);
+  fn(idle);
+  return () => { watchers.delete(fn); };
+}
+let idleInstalled = false;
+export function installIdle() {
+  if (idleInstalled) return;
+  idleInstalled = true;
+  let last = performance.now(), timer: ReturnType<typeof setTimeout> | null = null;
+  const set = (v: boolean) => {
+    if (v === idle) return;
+    idle = v;
+    document.documentElement.toggleAttribute('data-idle', v);
+    watchers.forEach(fn => fn(v));
+  };
+  const check = () => {
+    const left = REST_AFTER - (performance.now() - last);
+    timer = left > 0 ? setTimeout(check, left) : null;
+    if (!timer) set(true);
+  };
+  const wake = () => {
+    last = performance.now();
+    if (!document.hasFocus()) return;
+    set(false);
+    timer ??= setTimeout(check, REST_AFTER);
+  };
+  for (const e of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'focus']) window.addEventListener(e, wake, { passive: true, capture: true });
+  window.addEventListener('blur', () => set(true));
+  if (document.hasFocus()) wake(); else set(true);
+}
+
+/**
+ * Cards outside the view are skipped by the browser (content-visibility). An entrance animation caught in there never
+ * ends and keeps the page drawing frames for nothing, so drop it as soon as its card is skipped.
+ */
+export function dropHiddenAnimations() {
+  document.addEventListener('contentvisibilityautostatechange', e => {
+    if ((e as ContentVisibilityAutoStateChangeEvent).skipped) (e.target as Element).getAnimations({ subtree: true }).forEach(a => a.cancel());
+  }, true);
+}
+
 /** Damped spring, the same curve as --spring in motion.css. */
 export const SPRING = 'linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.108 24%, 1.112, 1.104 30%, 1.04 39%, 1.01 43%, .985 51%, .982 57%, .998 70%, 1.002 77%, 1)';
 

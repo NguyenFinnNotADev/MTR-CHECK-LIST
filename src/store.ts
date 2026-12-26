@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useShallow } from 'zustand/react/shallow';
 import { buildDb, farmName, itemName, slug, type RawDb } from './core/db';
 import type { ParsedList } from './core/parse';
 import { createProject, duplicateProject, newId, reresolve, resetProject } from './core/project';
@@ -235,7 +236,7 @@ export const useStore = create<State>((set, get) => {
     async relaunchApp() {
       set({ busy: 'saving' });
       await flushNow();
-      await wait(get().settings.anim === 'off' ? 0 : 400);
+      await wait(get().settings.anim === 'off' ? 0 : 150);
       await io.relaunch();
     },
 
@@ -355,7 +356,7 @@ export const useStore = create<State>((set, get) => {
       set({ busy: 'saving' });
       try {
         await flushNow();
-        await wait(get().settings.anim === 'off' ? 0 : 350);
+        await wait(get().settings.anim === 'off' ? 0 : 100);
         const s = get().settings, b = s.miniBounds;
         const w = b?.w ?? 340, h = b?.h ?? 460;
         await io.openMini({ x: b?.x ?? Math.max(0, screen.availWidth - w - 24), y: b?.y ?? 48, w, h, onTop: s.miniOnTop, hideMain: s.hideMainOnMini });
@@ -413,3 +414,9 @@ export const useStore = create<State>((set, get) => {
     },
   };
 });
+
+/** Read some fields; the component re-renders only when one of them changes. */
+export function usePick<K extends keyof State>(...keys: K[]): Pick<State, K> {
+  return useStore(useShallow(s => Object.fromEntries(keys.map(k => [k, s[k]])) as Pick<State, K>));
+}
+export const useLang = () => useStore(s => s.settings.lang);

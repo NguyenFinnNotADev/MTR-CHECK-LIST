@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { farmName } from '../core/db';
 import type { DbGroup, Lang } from '../core/types';
 import { t } from '../i18n';
-import { useStore } from '../store';
+import { usePick } from '../store';
 import { UiIcon, type UiIconName } from './Icon';
 
 export function Dialog({ title, children, onClose, icon }: { title: string; children: ReactNode; onClose: () => void; icon?: UiIconName }) {
@@ -57,7 +57,7 @@ export function Prompt({ title, initial, onOk, onClose, lang, allowEmpty }: { ti
 
 /** "Spruce Sign → Done · Undo", shown for a few seconds after a change. */
 export function UndoToast() {
-  const { undo, clearUndo, settings } = useStore();
+  const { undo, clearUndo, settings } = usePick('undo', 'clearUndo', 'settings');
   useEffect(() => { if (undo) { const h = setTimeout(clearUndo, 8000); return () => clearTimeout(h); } }, [undo, clearUndo]);
   if (!undo) return null;
   return <div className="undo" role="status" key={undo.at}><span>{undo.text}</span><button onClick={undo.run}>{t(settings.lang, 'undo')}</button></div>;
@@ -65,7 +65,7 @@ export function UndoToast() {
 
 /** Pick name + map for a freshly parsed list. */
 export function ImportDialog({ schematic, onOk, onClose }: { schematic: string; onOk: (name: string, mapId: string) => void; onClose: () => void }) {
-  const { maps, settings, projects, addMap } = useStore();
+  const { maps, settings, projects, addMap } = usePick('maps', 'settings', 'projects', 'addMap');
   const lang = settings.lang;
   const cur = settings.currentProject ? projects[settings.currentProject]?.mapId : undefined;
   const [name, setName] = useState(schematic);
@@ -96,7 +96,7 @@ export function ImportDialog({ schematic, onOk, onClose }: { schematic: string; 
 }
 
 export function ClassifyDialog({ rawName, onClose }: { rawName: string; onClose: () => void }) {
-  const { db, settings, classify } = useStore();
+  const { db, settings, classify } = usePick('db', 'settings', 'classify');
   const lang = settings.lang;
   const groups = [...db!.groups.values()].filter(g => !g.derived) as DbGroup[];
   groups.sort((a, b) => a.en.localeCompare(b.en));

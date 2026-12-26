@@ -3,7 +3,7 @@ import { THEMES } from '../core/types';
 import type { Lang, Theme } from '../core/types';
 import { t } from '../i18n';
 import * as io from '../platform';
-import { useStore } from '../store';
+import { usePick } from '../store';
 import { Confirm } from './Dialogs';
 import { Glide } from './Glide';
 import { UiIcon } from './Icon';
@@ -15,7 +15,7 @@ const THEME_NAMES: [Theme, string, string][] = [
 ];
 
 export function SettingsTab() {
-  const { settings, setSettings, exportAll, importAll, bootAnim, relaunchApp } = useStore();
+  const { settings, setSettings, exportAll, importAll, bootAnim, relaunchApp } = usePick('settings', 'setSettings', 'exportAll', 'importAll', 'bootAnim', 'relaunchApp');
   const lang = settings.lang;
   const [pending, setPending] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);

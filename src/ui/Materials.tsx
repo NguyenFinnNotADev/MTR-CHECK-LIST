@@ -8,9 +8,10 @@ import { isGlass } from '../core/types';
 import type { Db, GameMap, Lang, Project, ProjectItem, SortMode, Status } from '../core/types';
 import { buildView, groupRawTotals, projectQty, type ViewGroup } from '../core/view';
 import { t } from '../i18n';
-import { useStore } from '../store';
+import { useLang, usePick, useStore } from '../store';
 import { ClassifyDialog, Confirm, Dialog, Prompt } from './Dialogs';
 import { Glide } from './Glide';
+import { Bar } from './Bar';
 import { Icon, Slot, UiIcon } from './Icon';
 import { useLens } from './lens';
 import { SearchBox } from './SearchBox';
@@ -30,8 +31,8 @@ function pickRow(key: string, range: boolean) {
 
 const STATUSES: Status[] = ['none', 'collecting', 'done'];
 
-export function Materials({ project }: { project: Project }) {
-  const { db, maps, settings, search, setSearch, setSettings, openMini, closedGroups, closeGroups, selected, setSelected, setItemStatus } = useStore();
+export const Materials = memo(function Materials({ project }: { project: Project }) {
+  const { db, maps, settings, search, setSearch, setSettings, openMini, closedGroups, closeGroups, selected, setSelected, setItemStatus } = usePick('db', 'maps', 'settings', 'search', 'setSearch', 'setSettings', 'openMini', 'closedGroups', 'closeGroups', 'selected', 'setSelected', 'setItemStatus');
   const lang = settings.lang;
   const map = maps.find(m => m.id === project.mapId);
   const view = useMemo(
@@ -84,7 +85,7 @@ export function Materials({ project }: { project: Project }) {
         </div>
         <div className="prog">
           <CountUp value={Math.floor(ratio * 1000)} fmt={v => `${v / 10}%`} />
-          <div className="bar"><i style={{ width: `${ratio * 100}%` }} /></div>
+          <Bar className="bar" value={ratio} />
           <span>{num(have)} / {num(total)} {t(lang, 'blocks')} · {view.counts.done} / {view.counts.all} {t(lang, 'types')}</span>
         </div>
       </header>
@@ -154,10 +155,10 @@ export function Materials({ project }: { project: Project }) {
       {classify && <ClassifyDialog rawName={classify} onClose={() => setClassify(null)} />}
     </>
   );
-}
+});
 
 function OwnedZone({ groups, count, map }: { groups: ViewGroup[]; count: number; map?: GameMap }) {
-  const { settings, setSettings, search } = useStore();
+  const { settings, setSettings, search } = usePick('settings', 'setSettings', 'search');
   const lang = settings.lang;
   // searching or filtering for finished items always shows them
   const collapsed = settings.ownedCollapsed && !search && settings.statusFilter !== 'done';
@@ -175,7 +176,7 @@ function OwnedZone({ groups, count, map }: { groups: ViewGroup[]; count: number;
 }
 
 function ProjectMenu({ project }: { project: Project }) {
-  const { settings, maps, renameProject, moveProject, duplicate, reset, deleteProject } = useStore();
+  const { settings, maps, renameProject, moveProject, duplicate, reset, deleteProject } = usePick('settings', 'maps', 'renameProject', 'moveProject', 'duplicate', 'reset', 'deleteProject');
   const lang = settings.lang;
   const [open, setOpen] = useState(false);
   const [dlg, setDlg] = useState<null | 'rename' | 'reset' | 'delete' | 'move' | 'history'>(null);
@@ -219,15 +220,16 @@ function ProjectMenu({ project }: { project: Project }) {
 }
 
 const GroupCard = memo(function GroupCard({ g, map, owned }: { g: ViewGroup; map?: GameMap; owned?: boolean }) {
-  const { db, settings, openGroups, toggleGroup, toggleFarm, closedGroups, closeGroups, search } = useStore();
+  const { db, toggleGroup, toggleFarm, closeGroups } = usePick('db', 'toggleGroup', 'toggleFarm', 'closeGroups');
   const [askFarm, setAskFarm] = useState<string | null>(null);
-  const lang = settings.lang;
+  const lang = useLang();
   const name = groupName(g.group, lang);
   const derived = g.group.derived;
   const hasRaw = g.items.some(i => isCraftable(db!, i.key));
   const id = (owned ? 'o-' : '') + g.key;
-  const closed = !!closedGroups[id] && !search; // search results are never hidden
-  const open = !closed && !!openGroups[id];
+  const closed = useStore(s => !!s.closedGroups[id] && !s.search); // search results are never hidden
+  const rawOpen = useStore(s => !!s.openGroups[id]);
+  const open = !closed && rawOpen;
   const body = usePresence(!closed, 240);
   const asked = askFarm ? db!.farms.get(askFarm) : undefined;
   const askedOwned = !!askFarm && !!map?.ownedFarms.includes(askFarm);
@@ -261,7 +263,7 @@ const GroupCard = memo(function GroupCard({ g, map, owned }: { g: ViewGroup; map
         )}
         <span className="cnt">{t(lang, 'done')} {g.whole.done}/{g.whole.types} {t(lang, 'types')} · {num(g.whole.qty)} {t(lang, 'blocks')}</span>
         {hasRaw && <button className={`btn rawbtn ${open ? 'on' : ''}`} title={t(lang, 'groupRaw')} aria-label={t(lang, 'groupRaw')} aria-pressed={open}
-          onClick={e => { e.stopPropagation(); closeGroups([id], false); if (!closed || !openGroups[id]) toggleGroup(id); }}><UiIcon name="raw" size={16} /></button>}
+          onClick={e => { e.stopPropagation(); closeGroups([id], false); if (!closed || !rawOpen) toggleGroup(id); }}><UiIcon name="raw" size={16} /></button>}
       </div>
       {asked && map && (
         <Confirm lang={lang} safe text={`${farmName(asked, lang)}: ${t(lang, askedOwned ? 'farmAskNotOwned' : 'farmAskOwned')} ${map.name}.`}
@@ -276,8 +278,8 @@ const GroupCard = memo(function GroupCard({ g, map, owned }: { g: ViewGroup; map
 });
 
 function GroupRaw({ items }: { items: ProjectItem[] }) {
-  const { db, settings } = useStore();
-  const lang = settings.lang;
+  const { db } = usePick('db');
+  const lang = useLang();
   const { need, miss } = useMemo(() => groupRawTotals(db!, items), [db, items]);
   const totalNeed = [...need.values()].reduce((a, b) => a + b, 0);
   const totalMiss = [...miss.values()].reduce((a, b) => a + b, 0);
@@ -295,17 +297,17 @@ function GroupRaw({ items }: { items: ProjectItem[] }) {
           </span>
         );
       })}
-      <span className="pb"><i style={{ width: `${pct * 100}%` }} /></span><span className="muted">{Math.round(pct * 100)}%</span>
+      <Bar value={pct} /><span className="muted">{Math.round(pct * 100)}%</span>
     </div>
   );
 }
 
 const ItemRow = memo(function ItemRow({ it, map, idx = 0 }: { it: ProjectItem; map?: GameMap; idx?: number }) {
-  const { db, settings, toggleItem, setItemStatus, setItemNote } = useStore();
+  const { db, toggleItem, setItemStatus, setItemNote } = usePick('db', 'toggleItem', 'setItemStatus', 'setItemNote');
   const open = useStore(s => !!s.openItems[it.key]);
   const picked = useStore(s => s.selected.includes(it.key));
   const celebrate = useStore(s => it.status === 'done' && s.justDone?.key === it.key && Date.now() - s.justDone.at < 1500);
-  const lang = settings.lang;
+  const lang = useLang();
   const [editNote, setEditNote] = useState(false);
   const panel = usePresence(open, 220);
   const slot = useRef<HTMLDivElement>(null);
@@ -318,7 +320,7 @@ const ItemRow = memo(function ItemRow({ it, map, idx = 0 }: { it: ProjectItem; m
     if (it.status === 'done') setItemStatus(it.key, it.collected > 0 ? 'collecting' : 'none');
     else if (animOn() && !isMc()) {
       setLeaving(true);
-      const build = settings.currentProject;
+      const build = useStore.getState().settings.currentProject;
       setTimeout(() => { if (useStore.getState().settings.currentProject === build) setItemStatus(it.key, 'done'); }, 420);
     }
     else setItemStatus(it.key, 'done');
@@ -362,7 +364,7 @@ const ItemRow = memo(function ItemRow({ it, map, idx = 0 }: { it: ProjectItem; m
       </div>
       <div className="qty">{num(it.total)}{sub && <small>{sub}</small>}</div>
       <div className="got">
-        {!done && (it.collected > 0 || it.status === 'collecting') && <><div className="pb"><i style={{ width: `${p * 100}%` }} /></div><small>{num(it.collected)} · {pct(p)}</small></>}
+        {!done && (it.collected > 0 || it.status === 'collecting') && <><Bar value={p} /><small>{num(it.collected)} · {pct(p)}</small></>}
       </div>
       <button className={`donebtn ${done || leaving ? 'on' : ''}`} aria-pressed={done} title={t(lang, 'done')} aria-label={`${t(lang, 'done')}: ${name.main}`}
         onClick={e => { e.stopPropagation(); toggleDone(); }}><UiIcon name="check" size={16} /></button>
@@ -387,8 +389,8 @@ function CountUp({ value, fmt = num }: { value: number; fmt?: (v: number) => str
 
 /** Expanded panel for a collecting row: progress card (left) + raw materials table (right). */
 function CollectPanel({ it, stack }: { it: ProjectItem; stack: number }) {
-  const { db, settings, setItemCollected, setItemStatus, toggleItem } = useStore();
-  const lang = settings.lang;
+  const { db, setItemCollected, setItemStatus, toggleItem } = usePick('db', 'setItemCollected', 'setItemStatus', 'toggleItem');
+  const lang = useLang();
   const [draft, setDraft] = useState<string | null>(null);
   const p = progress(it);
   const miss = missingQty(it);
@@ -403,7 +405,7 @@ function CollectPanel({ it, stack }: { it: ProjectItem; stack: number }) {
           {STATUSES.map(s => <button key={s} className={it.status === s ? 'on' : ''} aria-pressed={it.status === s} onClick={() => setItemStatus(it.key, s)}>{t(lang, s)}</button>)}
         </Glide>
         <div className="big"><CountUp value={it.collected} /><span>/ {num(it.total)}</span><em>{pct(p)}</em></div>
-        <div className="pb"><i style={{ width: `${p * 100}%` }} /></div>
+        <Bar value={p} />
         <div className="ctl">
           <button onClick={() => add(-stack)}>−{stack}</button>
           <input type="text" inputMode="numeric" aria-label={t(lang, 'collected')} autoFocus onFocus={e => e.target.select()} value={draft ?? String(it.collected)}
@@ -442,7 +444,7 @@ function CollectPanel({ it, stack }: { it: ProjectItem; stack: number }) {
  * Many base materials wrap into two column groups; intermediate steps listed once underneath.
  */
 export function RawTable({ id, total, missing, lang, compact }: { id: string; total: number; missing: number; lang: Lang; compact?: boolean }) {
-  const { db } = useStore();
+  const { db } = usePick('db');
   const { need, miss, mids } = useMemo(() => {
     const tree = rawTree(db!, id, total);
     const leafs = new Map<string, number>();
@@ -487,7 +489,7 @@ export function RawTable({ id, total, missing, lang, compact }: { id: string; to
 }
 
 function HistoryDialog({ project, onClose }: { project: Project; onClose: () => void }) {
-  const { settings } = useStore();
+  const { settings } = usePick('settings');
   const lang = settings.lang;
   const h = project.history ?? [];
   const W = 560, H = 200, P = 34;

@@ -18,6 +18,12 @@
 
 <p align="center"><a href="#english">English below ↓</a></p>
 
+<p align="center"><img src="docs/screens/light.png" width="820" alt="Giao diện Sáng"></p>
+<p align="center">
+  <img src="docs/screens/dark.png" width="270" alt="Tối"> <img src="docs/screens/glass.png" width="270" alt="Liquid Glass"> <img src="docs/screens/furina.png" width="270" alt="Furina Edition"><br>
+  <img src="docs/screens/mc-light.png" width="270" alt="Minecraft sáng"> <img src="docs/screens/mc-dark.png" width="270" alt="Minecraft tối">
+</p>
+
 ---
 
 ## Giới thiệu
@@ -30,7 +36,7 @@ Tool theo dõi thủ công, không đọc dữ liệu trong game. Bạn tự nh�
 
 ### Danh sách nguyên liệu
 - **Import file Litematica**: chọn file `material_list_*.txt`, đặt tên công trình và chọn map. Có thể đặt sẵn thư mục `config\litematica` trong Cài đặt để mở nhanh.
-- **Chia khu rõ ràng**: Chưa sở hữu ở trên, Đã sở hữu ở dưới đáy. Trong mỗi khu lại tách *Có máy farm* (kèm tên farm) và *Không thể farm*.
+- **Chia khu rõ ràng**: Chưa sở hữu ở trên, Đã sở hữu ở dưới đáy. Trong mỗi khu lại tách *Đã có farm*, *Chưa xây farm* và *Không farm được*.
 - **Nhóm họ hàng**: item liên quan được gom chung, ví dụ thân gỗ sồi, ván, hàng rào, cửa sồi hoặc một loại đá và các chế phẩm của nó. Mặc định nhóm có nhiều loại nguyên liệu nhất đứng đầu. Có thể sắp xếp theo số lượng, theo tên, và đảo ngược thứ tự.
 - **3 trạng thái**: Chưa có → Đang thu thập (nhập số đã gom) → Đã đủ. Bấm vào item chỉ mở chi tiết, không đổi trạng thái: nhập số thì item sang Đang thu thập, đủ số thì sang Đã đủ. Lỡ tay thì bấm **Hoàn tác** hoặc Ctrl+Z.
 - **Chọn nhiều item**: Ctrl + bấm hoặc Shift + bấm rồi đổi trạng thái một lần. Bàn phím: ↑ ↓ di chuyển, Enter mở, Space chọn, Ctrl+F tìm.
@@ -58,7 +64,6 @@ Tool theo dõi thủ công, không đọc dữ liệu trong game. Bạn tự nh�
 - **Furina Edition**: bản exe riêng, giống hệt bản thường nhưng có thêm giao diện Furina (sticker trên kính mờ xanh đêm). Hai bản dùng chung thư mục dữ liệu, không mở cùng lúc.
 - Hai giao diện Minecraft dùng font, nền, nút và icon thật của game, dựng từ file jar trên máy bạn.
 - Các giao diện còn lại dùng font **Segoe UI** của Windows, dễ đọc và có đủ dấu tiếng Việt.
-- Nhóm nguyên liệu chia ba phần: đã có farm, chưa xây farm, không farm được; mỗi nhóm ghi số loại đã đủ trên tổng số loại.
 - **Animation bật/tắt** trong Cài đặt: nút nảy, viên chọn trượt, ô tìm kiếm nở ra, bảng mở mượt. Tắt thì nhẹ RAM hơn khoảng 110 MB.
 - Hai giao diện Minecraft có chuyển động như trong game và tiếng click của game (bật/tắt được).
 - Màn hình loading khi mở app, màn hình "Đang lưu…" khi tắt để không mất dữ liệu.
@@ -66,7 +71,8 @@ Tool theo dõi thủ công, không đọc dữ liệu trong game. Bạn tự nh�
 ### Nhẹ và an toàn dữ liệu
 - **Portable**: dữ liệu nằm cạnh file exe. Copy cả thư mục sang máy khác là dùng được.
 - Ghi file an toàn (atomic) và giữ 10 bản backup tự động. Có xuất / nhập file sao lưu.
-- Tối ưu RAM: khoảng 140 MB khi tắt animation. Khi thu nhỏ cửa sổ, WebView được hạ mức dùng bộ nhớ.
+- **Nhường máy cho game**: khi bạn chuyển sang Minecraft hoặc để yên 20 giây, mọi chuyển động tự nghỉ và app gần như không dùng CPU.
+- Tắt animation thì đỡ thêm khoảng 110 MB RAM. Khi thu nhỏ cửa sổ, WebView được hạ mức dùng bộ nhớ.
 
 ## Cài đặt và sử dụng
 
@@ -125,7 +131,7 @@ Spec đầy đủ của dự án được viết bằng [Spec Kit](https://githu
 
 ## Pháp lý
 
-Mã nguồn phát hành theo giấy phép [MIT](LICENSE). MTR Check list là dự án cá nhân, **không liên kết với Mojang hay Microsoft**. Minecraft, tên item và texture là tài sản của Mojang AB. Litematica là mod của maruohon.
+Mã nguồn phát hành theo giấy phép [MIT](LICENSE). MTR Check list là dự án cá nhân, **không liên kết với Mojang hay Microsoft**. Minecraft, tên item và texture là tài sản của Mojang AB. Litematica là mod của maruohon. Giao diện Furina là bản fan làm, họa tiết tự vẽ, không liên kết với HoYoverse.
 
 ---
 
@@ -135,16 +141,16 @@ Mã nguồn phát hành theo giấy phép [MIT](LICENSE). MTR Check list là d�
 
 **MTR Check list** is an offline, portable Windows app that turns a Litematica `material_list_*.txt` into a cozy visual checklist with in-game style icons (Minecraft Java 1.21.11).
 
-- Splits materials into **missing / owned**, then **farmable (with farm name) / not farmable**, then groups of related items (e.g. oak log, planks, fence, door).
+- Splits materials into **missing / owned**, then **farm owned / farm not built / not farmable**, then groups of related items (e.g. oak log, planks, fence, door).
 - Three states: *Missing → Collecting* (type in how many you have) *→ Done*.
 - Raw-material breakdown for craftable items, per item and per group, with stack and shulker conversion.
 - Several projects and maps: tick the farms you own per map, notes per map for items and farms, a farm-priority plan and daily history.
 - An always-on-top **mini window** for the items you are collecting, synced with the main window.
-- 5 themes (light, dark, Minecraft light / dark, Liquid Glass), EN / VI / bilingual item names, and animations you can switch off.
-- Portable data next to the exe, atomic saves and 10 automatic backups, about 140 MB RAM.
+- 5 themes (light, dark, Minecraft light / dark, Liquid Glass; one more in the Furina Edition), EN / VI / bilingual item names, and animations you can switch off.
+- Portable data next to the exe, atomic saves and 10 automatic backups. Goes quiet while you play: next to no CPU when another window is active.
 
 **Use:** download the release zip and unzip it. In game, use Litematica → Material List → *Write to file*. Then open `MTR Check list.exe` → *Pick Litematica file…*.
 
 **Build:** `npm install`, then `node scripts/prepare-assets.mjs && npm run data`, then `scripts\release.ps1`. This needs Node 20+, Rust (MSVC) and VS Build Tools 2022.
 
-Not affiliated with Mojang or Microsoft. Minecraft assets belong to Mojang AB.
+Not affiliated with Mojang or Microsoft. Minecraft assets belong to Mojang AB. The Furina theme is fan-made with original ornaments and not affiliated with HoYoverse.

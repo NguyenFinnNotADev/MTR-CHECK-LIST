@@ -1,6 +1,6 @@
 [package]
 name = "mtr-check-list"
-version = "1.0.0"
+version = "2.0.0"
 description = "MTR Check list by NguyenFinn"
 edition = "2021"
 
