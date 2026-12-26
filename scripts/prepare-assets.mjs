@@ -51,7 +51,8 @@ execFileSync('tar', ['-xf', JAR, '-C', jarOut,
   'data/minecraft/recipe', 'data/minecraft/tags/item',
   'assets/minecraft/lang/en_us.json', 'assets/minecraft/items',
   'assets/minecraft/models', 'assets/minecraft/textures/block', 'assets/minecraft/textures/item',
-  'assets/minecraft/textures/entity']);
+  'assets/minecraft/textures/entity',
+  'assets/minecraft/font', 'assets/minecraft/textures/font', 'assets/minecraft/textures/gui/sprites']);
 log('jar extracted:', countFiles(jarOut), 'files');
 
 // 3. vi_vn.json from the asset index of this version

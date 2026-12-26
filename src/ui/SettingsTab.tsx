@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
-import type { Lang } from '../core/types';
+import type { Lang, Theme } from '../core/types';
 import { t } from '../i18n';
 import * as io from '../platform';
 import { useStore } from '../store';
 import { Confirm } from './Dialogs';
 import { UiIcon } from './Icon';
+
+const THEME_NAMES: [Theme, string, string][] = [
+  ['light', 'Sáng', 'Light'], ['dark', 'Tối', 'Dark'], ['mc-light', 'Minecraft sáng', 'Minecraft light'],
+  ['mc-dark', 'Minecraft tối', 'Minecraft dark'], ['glass', 'Liquid Glass', 'Liquid Glass'],
+];
 
 export function SettingsTab() {
   const { settings, setSettings, exportAll, importAll, bootAnim, relaunchApp } = useStore();
@@ -24,6 +29,16 @@ export function SettingsTab() {
           <div className="seg">
             {([['en', 'English'], ['vi', 'Tiếng Việt'], ['duo', 'Duo (EN + VI)']] as [Lang, string][]).map(([l, n]) => (
               <button key={l} className={lang === l ? 'on' : ''} onClick={() => setSettings({ lang: l })}>{n}</button>
+            ))}
+          </div>
+        </div>
+        <div className="card">
+          <h2><UiIcon name="theme" size={24} />{t(lang, 'theme')}</h2>
+          <div className="themes">
+            {THEME_NAMES.map(([id, vi, en]) => (
+              <button key={id} className="themecard" aria-pressed={settings.theme === id} onClick={() => setSettings({ theme: id })}>
+                <span className={`swatch sw-${id}`} aria-hidden><i /><i /><i /></span>{lang === 'en' ? en : vi}
+              </button>
             ))}
           </div>
         </div>

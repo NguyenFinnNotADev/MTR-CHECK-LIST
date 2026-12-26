@@ -11,9 +11,12 @@ export interface ViewGroup {
   ownedFarms: string[];
   items: ProjectItem[];
   totalQty: number;
+  /** the same group over the whole build, finished items included: what the list is sorted by */
+  whole: { types: number; done: number; qty: number };
 }
 export interface View {
-  missing: { farmable: ViewGroup[]; nonFarmable: ViewGroup[]; unclassified: ProjectItem[] };
+  /** farmOwned: at least one of the group's farms stands on this map */
+  missing: { farmOwned: ViewGroup[]; farmNotOwned: ViewGroup[]; nonFarmable: ViewGroup[]; unclassified: ProjectItem[] };
   owned: ViewGroup[];
   ownedCount: number;
   /** items per status, ignoring search / filter */
@@ -49,7 +52,7 @@ function buildGroups(db: Db, items: ProjectItem[], map: GameMap | undefined): Ma
     const key = f.group.derived && !f.farmable ? `${f.group.id}#nf` : f.group.id;
     let vg = out.get(key);
     if (!vg) {
-      vg = { key, group: f.group, farmable: f.farmable, farms: [], ownedFarms: [], items: [], totalQty: 0 };
+      vg = { key, group: f.group, farmable: f.farmable, farms: [], ownedFarms: [], items: [], totalQty: 0, whole: { types: 0, done: 0, qty: 0 } };
       out.set(key, vg);
     }
     for (const fid of f.farms) if (!vg.farms.includes(fid)) vg.farms.push(fid);
@@ -60,17 +63,14 @@ function buildGroups(db: Db, items: ProjectItem[], map: GameMap | undefined): Ma
   return out;
 }
 
-/** `whole` = the same groups with every item of the build: sorting by it keeps groups in place while items get done. */
-function sortView(db: Db, groups: ViewGroup[], whole: Map<string, ViewGroup>, mode: SortMode, reverse: boolean, lang: Lang): ViewGroup[] {
-  const all = (g: ViewGroup) => whole.get(g.key) ?? g;
+/** Sorts by `whole`, so groups keep their place while items get done. */
+function sortView(db: Db, groups: ViewGroup[], mode: SortMode, reverse: boolean, lang: Lang): ViewGroup[] {
   const nameOf = (g: ViewGroup) => groupName(g.group, lang).main;
   const cmp = (a: ViewGroup, b: ViewGroup) => {
     if (mode === 'farm') {
-      const o = Number(b.ownedFarms.length > 0) - Number(a.ownedFarms.length > 0);
-      if (o) return o;
-      return all(b).items.length - all(a).items.length || all(b).totalQty - all(a).totalQty || nameOf(a).localeCompare(nameOf(b));
+      return b.whole.types - a.whole.types || b.whole.qty - a.whole.qty || nameOf(a).localeCompare(nameOf(b));
     }
-    if (mode === 'qty') return all(b).totalQty - all(a).totalQty || nameOf(a).localeCompare(nameOf(b));
+    if (mode === 'qty') return b.whole.qty - a.whole.qty || nameOf(a).localeCompare(nameOf(b));
     return nameOf(a).localeCompare(nameOf(b), lang === 'en' ? 'en' : 'vi');
   };
   const itemCmp = (a: ProjectItem, b: ProjectItem) => {
@@ -94,12 +94,17 @@ export function buildView(
   const notDone = visible.filter(i => i.status !== 'done');
   const done = visible.filter(i => i.status === 'done');
   const whole = buildGroups(db, p.items, map);
-  const missingGroups = sortView(db, [...buildGroups(db, notDone, map).values()], whole, opts.sort, opts.reverse, opts.lang);
-  const ownedGroups = sortView(db, [...buildGroups(db, done, map).values()], whole, opts.sort, opts.reverse, opts.lang);
+  const groups = (items: ProjectItem[]) => [...buildGroups(db, items, map).values()].map(g => {
+    const w = whole.get(g.key)!;
+    return { ...g, whole: { types: w.items.length, done: w.items.filter(i => i.status === 'done').length, qty: w.totalQty } };
+  });
+  const missingGroups = sortView(db, groups(notDone), opts.sort, opts.reverse, opts.lang);
+  const ownedGroups = sortView(db, groups(done), opts.sort, opts.reverse, opts.lang);
   const count = (s: Status) => p.items.filter(i => i.status === s).length;
   return {
     missing: {
-      farmable: missingGroups.filter(g => g.farmable),
+      farmOwned: missingGroups.filter(g => g.farmable && g.ownedFarms.length),
+      farmNotOwned: missingGroups.filter(g => g.farmable && !g.ownedFarms.length),
       nonFarmable: missingGroups.filter(g => !g.farmable),
       unclassified: notDone.filter(i => !db.items.has(i.key)),
     },

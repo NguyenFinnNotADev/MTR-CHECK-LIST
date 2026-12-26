@@ -4,6 +4,7 @@ import type { ParsedList } from './core/parse';
 import { createProject, duplicateProject, newId, reresolve, resetProject } from './core/project';
 import { withHistory } from './core/plan';
 import { setCollected, setStatus } from './core/state';
+import { THEMES } from './core/types';
 import type { AnimLevel, Db, DbGroup, GameMap, Project, ProjectItem, Settings, Status, UserOverrides } from './core/types';
 import { t } from './i18n';
 import * as io from './platform';
@@ -11,7 +12,7 @@ import * as io from './platform';
 export type Tab = 'materials' | 'plan' | 'maps' | 'settings';
 
 const DEFAULT_SETTINGS: Settings = {
-  lang: 'duo', sort: 'farm', reverse: false, currentProject: null, ownedCollapsed: false, statusFilter: 'all',
+  lang: 'duo', theme: 'light', sort: 'farm', reverse: false, currentProject: null, ownedCollapsed: false, statusFilter: 'all',
   hideMainOnMini: false, miniOnTop: true, miniOpacity: 1, miniBounds: null, anim: 'lite', materialsDir: null,
 };
 
@@ -159,7 +160,7 @@ async function loadAll(get: Get, set: Set) {
     const settings = { ...DEFAULT_SETTINGS, ...saved };
     if (!saved.anim && typeof saved.animations === 'boolean') settings.anim = saved.animations ? 'lite' : 'off';
     delete (settings as { animations?: boolean }).animations;
-    delete (settings as { theme?: string }).theme; // saved by versions that had several themes
+    if (!THEMES.includes(settings.theme)) settings.theme = 'light'; // names from old versions
     let maps = parse<GameMap[]>(await io.readData('maps.json'), []);
     const freshMap = !maps.length;
     if (freshMap) maps = [{ id: newId('m'), name: settings.lang === 'en' ? 'My map' : 'Map của tôi', ownedFarms: [] }];
@@ -403,7 +404,7 @@ export const useStore = create<State>((set, get) => {
       const db = buildDb(rawDb);
       const projects: Record<string, Project> = {};
       for (const p of b.projects as Project[]) projects[p.id] = reresolve(db, p);
-      set({ ...FRESH_VIEW, undo: null, maps: b.maps, projects, rawDb, db, settings: { ...get().settings, ...b.settings }, selectedMap: b.maps[0]?.id ?? null });
+      set({ ...FRESH_VIEW, undo: null, maps: b.maps, projects, rawDb, db, settings: { ...get().settings, ...b.settings, theme: get().settings.theme }, selectedMap: b.maps[0]?.id ?? null });
       schedule(get, set, 'maps', 'settings', 'overrides', ...old.map(id => `p:${id}`), ...Object.keys(projects).map(id => `p:${id}`));
     },
   };

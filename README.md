@@ -31,7 +31,7 @@ Tool theo dõi thủ công, không đọc dữ liệu trong game. Bạn tự nh�
 ### Danh sách nguyên liệu
 - **Import file Litematica**: chọn file `material_list_*.txt`, đặt tên công trình và chọn map. Có thể đặt sẵn thư mục `config\litematica` trong Cài đặt để mở nhanh.
 - **Chia khu rõ ràng**: Chưa sở hữu ở trên, Đã sở hữu ở dưới đáy. Trong mỗi khu lại tách *Có máy farm* (kèm tên farm) và *Không thể farm*.
-- **Nhóm họ hàng**: item liên quan được gom chung, ví dụ thân gỗ sồi, ván, hàng rào, cửa sồi hoặc một loại đá và các chế phẩm của nó. Mặc định nhóm nào có farm làm ra nhiều loại nguyên liệu nhất sẽ đứng đầu. Có thể sắp xếp theo số lượng, theo tên, và đảo ngược thứ tự.
+- **Nhóm họ hàng**: item liên quan được gom chung, ví dụ thân gỗ sồi, ván, hàng rào, cửa sồi hoặc một loại đá và các chế phẩm của nó. Mặc định nhóm có nhiều loại nguyên liệu nhất đứng đầu. Có thể sắp xếp theo số lượng, theo tên, và đảo ngược thứ tự.
 - **3 trạng thái**: Chưa có → Đang thu thập (nhập số đã gom) → Đã đủ. Bấm vào item chỉ mở chi tiết, không đổi trạng thái: nhập số thì item sang Đang thu thập, đủ số thì sang Đã đủ. Lỡ tay thì bấm **Hoàn tác** hoặc Ctrl+Z.
 - **Chọn nhiều item**: Ctrl + bấm hoặc Shift + bấm rồi đổi trạng thái một lần. Bàn phím: ↑ ↓ di chuyển, Enter mở, Space chọn, Ctrl+F tìm.
 - **Thu gọn nhóm** và mục lục nhóm bên phải để nhảy nhanh.
@@ -54,9 +54,10 @@ Tool theo dõi thủ công, không đọc dữ liệu trong game. Bạn tự nh�
 - Đồng bộ 2 chiều với cửa sổ chính. Có tuỳ chọn ẩn cửa sổ chính khi mở cửa sổ nhỏ.
 
 ### Giao diện
-- **Một theme duy nhất**: sáng, tối giản, nhấn xanh dương.
-- Font hệ thống **Segoe UI** của Windows, dễ đọc và có đủ dấu tiếng Việt.
-- Icon giao diện dạng nét đơn giản; icon item vẫn giống trong game.
+- **5 giao diện**, chọn trong Cài đặt: Sáng (mặc định), Tối, Minecraft sáng, Minecraft tối, Liquid Glass.
+- Hai giao diện Minecraft dùng font, nền, nút và icon thật của game, dựng từ file jar trên máy bạn.
+- Các giao diện còn lại dùng font **Segoe UI** của Windows, dễ đọc và có đủ dấu tiếng Việt.
+- Nhóm nguyên liệu chia ba phần: đã có farm, chưa xây farm, không farm được; mỗi nhóm ghi số loại đã đủ trên tổng số loại.
 - **Animation 3 mức**: Tắt / Ít / Full. Full có cuộn mượt với motion blur và hiệu ứng nổi, tốn RAM hơn.
 - Màn hình loading khi mở app, màn hình "Đang lưu…" khi tắt để không mất dữ liệu.
 
@@ -91,7 +92,7 @@ Yêu cầu: Node.js 20+, Rust (stable, MSVC), Visual Studio Build Tools 2022 và
 
 ```powershell
 npm install
-npm run dev                 # chạy giao diện trên trình duyệt (dữ liệu demo: ?demo&lang=vi)
+npm run dev                 # chạy giao diện trên trình duyệt (dữ liệu demo: ?demo&theme=dark&lang=vi)
 npx tauri dev               # chạy app desktop
 powershell -ExecutionPolicy Bypass -File scripts\release.ps1   # test + build exe portable
 ```
@@ -102,7 +103,7 @@ Dữ liệu item, công thức và icon được dựng từ file jar Minecraft 
 
 ```powershell
 node scripts/prepare-assets.mjs   # lấy model, texture, công thức, file ngôn ngữ vi_vn từ jar 1.21.11
-npm run data                      # build-db → build-icons → validate-db
+npm run data                      # build-db → build-icons → font + nền Minecraft → validate-db
 ```
 
 - Nhóm item và danh sách farm biên soạn tay nằm ở `curated/catalog.mjs`.
@@ -136,7 +137,7 @@ Mã nguồn phát hành theo giấy phép [MIT](LICENSE). MTR Check list là d�
 - Raw-material breakdown for craftable items, per item and per group, with stack and shulker conversion.
 - Several projects and maps: tick the farms you own per map, notes per map for items and farms, a farm-priority plan and daily history.
 - An always-on-top **mini window** for the items you are collecting, synced with the main window.
-- A clean, minimal light theme with a blue accent, EN / VI / bilingual item names, and three animation levels.
+- 5 themes (light, dark, Minecraft light / dark, Liquid Glass), EN / VI / bilingual item names, and three animation levels.
 - Portable data next to the exe, atomic saves and 10 automatic backups, about 140 MB RAM.
 
 **Use:** download the release zip and unzip it. In game, use Litematica → Material List → *Write to file*. Then open `MTR Check list.exe` → *Pick Litematica file…*.

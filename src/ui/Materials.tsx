@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from 'react';
 import { tweenNumber } from './motion';
 import { farmName, groupName, itemName } from '../core/db';
 import { formatQty, num, pct, shulkers } from '../core/format';
@@ -10,6 +10,7 @@ import { t } from '../i18n';
 import { useStore } from '../store';
 import { ClassifyDialog, Confirm, Dialog, Prompt } from './Dialogs';
 import { Icon, Slot, UiIcon } from './Icon';
+import { useLens } from './lens';
 import { SearchBox } from './SearchBox';
 
 const stackOf = (db: Db, key: string) => db.items.get(key)?.stack ?? 64;
@@ -38,19 +39,23 @@ export function Materials({ project }: { project: Project }) {
   const [classify, setClassify] = useState<string | null>(null);
   const { have, total, ratio } = projectQty(project);
   const sorts: [SortMode, Parameters<typeof t>[1]][] = [['farm', 'sortFarm'], ['qty', 'sortQty'], ['name', 'sortName']];
-  const { farmable, nonFarmable, unclassified } = view.missing;
-  const missing = [...farmable, ...nonFarmable];
+  const { unclassified } = view.missing;
+  const sections = ([
+    ['farmOwned', 'plan', view.missing.farmOwned], ['farmNotOwned', 'build', view.missing.farmNotOwned], ['nonFarmable', 'nonfarm', view.missing.nonFarmable],
+  ] as const).filter(s => s[2].length > 0);
+  const missing = sections.flatMap(s => s[2]);
   const empty = !missing.length && !unclassified.length && !view.owned.length;
   const allKeys = [...missing.map(g => g.key), ...view.owned.map(g => `o-${g.key}`)];
   const allClosed = allKeys.every(k => closedGroups[k]);
-  const tools = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  useLens(head, settings.theme === 'glass');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector('.overlay')) return;
       const typing = e.target instanceof HTMLInputElement && e.target.type === 'text';
       const s = useStore.getState();
-      if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); tools.current?.querySelector('input')?.focus(); }
+      if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); head.current?.querySelector('input')?.focus(); }
       else if (e.ctrlKey && e.key.toLowerCase() === 'z' && !typing && s.undo) { e.preventDefault(); s.undo.run(); }
       else if (e.key === 'Escape' && !typing && s.selected.length) s.setSelected([]);
     };
@@ -62,15 +67,12 @@ export function Materials({ project }: { project: Project }) {
     closeGroups([key], false);
     requestAnimationFrame(() => document.getElementById(`g-${key}`)?.scrollIntoView({ block: 'start' }));
   };
-  const toc = (title: Parameters<typeof t>[1], groups: ViewGroup[]) => groups.length > 0 && (
-    <>
-      <div className="lbl">{t(lang, title)}</div>
-      {groups.map(g => <button key={g.key} onClick={() => jump(g.key)}><span>{groupName(g.group, lang).main}</span><em>{g.items.length}</em></button>)}
-    </>
-  );
+  // the index shows the number the list is sorted by
+  const byQty = settings.sort === 'qty';
 
   return (
     <>
+      <div className="head" ref={head}>
       <header className="top">
         <div className="titlerow">
           <h1 title={project.name}>{project.name}</h1>
@@ -84,7 +86,7 @@ export function Materials({ project }: { project: Project }) {
           <span>{num(have)} / {num(total)} {t(lang, 'blocks')} · {view.counts.done} / {view.counts.all} {t(lang, 'types')}</span>
         </div>
       </header>
-      <div className="tools" ref={tools}>
+      <div className="tools">
         <SearchBox lang={lang} value={search} onChange={setSearch} placeholder={t(lang, 'search')} />
         <div className="seg">
           {(['all', ...STATUSES] as const).map(f => (
@@ -98,6 +100,7 @@ export function Materials({ project }: { project: Project }) {
           <button className={`btn ${settings.reverse ? 'on' : ''}`} title={t(lang, 'reverse')} aria-label={t(lang, 'reverse')} aria-pressed={settings.reverse} onClick={() => setSettings({ reverse: !settings.reverse })}><UiIcon name="sort" size={16} /></button>
         </div>
       </div>
+      </div>
       <div className="listwrap">
         <div className="scroll">
           {empty && <div className="empty"><p>{t(lang, 'noResults')}</p></div>}
@@ -107,10 +110,12 @@ export function Materials({ project }: { project: Project }) {
               {!search && <button className="link" onClick={() => closeGroups(allKeys, !allClosed)}>{t(lang, allClosed ? 'expandAll' : 'collapseAll')}</button>}
             </div>
           )}
-          {farmable.length > 0 && <div className="sub"><UiIcon name="plan" size={16} />{t(lang, 'farmable')}</div>}
-          {farmable.map(g => <GroupCard key={g.key} g={g} map={map} />)}
-          {nonFarmable.length > 0 && <div className="sub"><UiIcon name="nonfarm" size={16} />{t(lang, 'nonFarmable')}</div>}
-          {nonFarmable.map(g => <GroupCard key={g.key} g={g} map={map} />)}
+          {sections.map(([title, icon, groups]) => (
+            <Fragment key={title}>
+              <div className="sub"><UiIcon name={icon} size={16} />{t(lang, title)} · {groups.length} {t(lang, 'groupsN')}</div>
+              {groups.map(g => <GroupCard key={g.key} g={g} map={map} />)}
+            </Fragment>
+          ))}
           {unclassified.length > 0 && (
             <>
               <div className="sub"><UiIcon name="unknown" size={16} />{t(lang, 'unclassified')}</div>
@@ -128,7 +133,14 @@ export function Materials({ project }: { project: Project }) {
           )}
           {view.owned.length > 0 && <OwnedZone groups={view.owned} count={view.ownedCount} map={map} />}
         </div>
-        {missing.length > 1 && <nav className="toc" aria-label={t(lang, 'jumpTo')}>{toc('farmable', farmable)}{toc('nonFarmable', nonFarmable)}</nav>}
+        {missing.length > 1 && <nav className="toc" aria-label={t(lang, 'jumpTo')}>
+          {sections.map(([title, , groups]) => (
+            <Fragment key={title}>
+              <div className="lbl">{t(lang, title)}<em>{t(lang, byQty ? 'blocks' : 'doneOfTypes')}</em></div>
+              {groups.map(g => <button key={g.key} onClick={() => jump(g.key)}><span>{groupName(g.group, lang).main}</span><em>{byQty ? num(g.whole.qty) : `${g.whole.done}/${g.whole.types}`}</em></button>)}
+            </Fragment>
+          ))}
+        </nav>}
       </div>
       {selected.length > 0 && (
         <div className="bulk" role="toolbar">
@@ -244,7 +256,7 @@ const GroupCard = memo(function GroupCard({ g, map, owned }: { g: ViewGroup; map
             {!derived && g.group.howTo && <span className="howto">{lang === 'en' ? g.group.howTo.en : g.group.howTo.vi}</span>}
           </>
         )}
-        <span className="cnt">{g.items.length} {t(lang, 'types')} · {num(g.totalQty)}</span>
+        <span className="cnt">{t(lang, 'done')} {g.whole.done}/{g.whole.types} {t(lang, 'types')} · {num(g.whole.qty)} {t(lang, 'blocks')}</span>
         {hasRaw && <button className={`btn rawbtn ${open ? 'on' : ''}`} title={t(lang, 'groupRaw')} aria-label={t(lang, 'groupRaw')} aria-pressed={open}
           onClick={e => { e.stopPropagation(); closeGroups([id], false); if (!closed || !openGroups[id]) toggleGroup(id); }}><UiIcon name="raw" size={16} /></button>}
       </div>

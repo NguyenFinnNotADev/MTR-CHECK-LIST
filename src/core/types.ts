@@ -1,4 +1,6 @@
 export type Lang = 'en' | 'vi' | 'duo';
+export const THEMES = ['light', 'dark', 'mc-light', 'mc-dark', 'glass'] as const;
+export type Theme = (typeof THEMES)[number];
 export type SortMode = 'farm' | 'qty' | 'name';
 export type Status = 'none' | 'collecting' | 'done';
 
@@ -77,6 +79,7 @@ export interface WindowBounds { x: number; y: number; w: number; h: number }
 
 export interface Settings {
   lang: Lang;
+  theme: Theme;
   sort: SortMode;
   reverse: boolean;
   currentProject: string | null;

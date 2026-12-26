@@ -3,6 +3,7 @@ import { parseLitematica, type ParsedList } from '../core/parse';
 import { t } from '../i18n';
 import { closeMiniWindow, isMini, onAppEvent, pickMaterialList, quitApp } from '../platform';
 import { flushNow, wait } from '../store';
+import { applyTheme } from './theme';
 import { BusyOverlay, hideSplash } from './Busy';
 import { installFullMotion } from './motion';
 import { Mini } from './Mini';
@@ -15,7 +16,7 @@ import { Materials } from './Materials';
 import { SettingsTab } from './SettingsTab';
 import { Sidebar } from './Sidebar';
 
-/** Dev-only: load the sample list with some progress, for screenshots. ?demo&lang=vi&tab=maps */
+/** Dev-only: load the sample list with some progress, for screenshots. ?demo&theme=dark&lang=vi&tab=maps */
 let demoLoaded = false;
 async function loadDemo() {
   if (demoLoaded) return;
@@ -33,6 +34,7 @@ async function loadDemo() {
     st.clearUndo();
   }
   const p: Record<string, unknown> = {};
+  if (q.get('theme')) p.theme = q.get('theme');
   if (q.get('lang')) p.lang = q.get('lang');
   useStore.getState().setSettings(p);
   if (q.get('tab')) useStore.getState().setTab(q.get('tab') as never);
@@ -59,6 +61,7 @@ export function App() {
       setTimeout(() => hideSplash(level === 'off'), Math.max(0, min - (performance.now() - t0)));
     });
   }, [init]);
+  useEffect(() => { if (ready) applyTheme(settings.theme); }, [ready, settings.theme]);
   useEffect(() => { if (toast) { const h = setTimeout(() => setToast(null), 4000); return () => clearTimeout(h); } }, [toast]);
   // save-before-close flows (Rust asks, the page saves with a visible screen, then confirms)
   useEffect(() => {

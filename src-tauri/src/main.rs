@@ -325,6 +325,7 @@ fn set_background(win: &tauri::WebviewWindow, bg: bool) {
 fn mime(p: &Path) -> &'static str {
     match p.extension().and_then(|e| e.to_str()).unwrap_or("") {
         "png" => "image/png",
+        "ttf" => "font/ttf",
         "json" => "application/json",
         _ => "application/octet-stream",
     }
@@ -343,6 +344,7 @@ fn main() {
                     Ok(b) => Response::builder()
                         .header("Content-Type", mime(&p))
                         .header("Cache-Control", "no-cache")
+                        .header("Access-Control-Allow-Origin", "*") // fonts are always fetched with CORS
                         .body(b)
                         .unwrap(),
                     Err(_) => Response::builder().status(StatusCode::INTERNAL_SERVER_ERROR).body(vec![]).unwrap(),

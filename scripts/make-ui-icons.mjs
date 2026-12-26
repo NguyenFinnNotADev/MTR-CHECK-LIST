@@ -6,25 +6,25 @@ import { PNG } from 'pngjs';
 
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const APP = path.resolve(SRC, '..');
-const TEX = path.join(SRC, 'mc-assets', 'jar', 'assets', 'minecraft', 'textures', 'item');
+const TEXTURES = path.join(SRC, 'mc-assets', 'jar', 'assets', 'minecraft', 'textures');
 const OUT = process.env.UI_ICON_OUT ?? path.join(APP, 'icons', 'ui');
 fs.mkdirSync(OUT, { recursive: true });
 
-// ui name → item texture
+// ui name → item / block texture, or a GUI sprite
 export const UI_ICONS = {
   pick: 'chest_minecart', materials: 'book', plan: 'wheat', maps: 'map', settings: 'comparator',
-  mini: 'spyglass', pin: 'compass_16', note: 'writable_book', raw: 'bundle', history: 'clock_00',
-  rename: 'name_tag', duplicate: 'paper', reset: 'recovery_compass_16', delete: 'tnt_minecart', search: 'spyglass',
+  mini: 'item_frame', pin: 'compass_16', note: 'writable_book', raw: 'bundle', history: 'clock_00',
+  rename: 'name_tag', duplicate: 'paper', reset: 'recovery_compass_16', delete: 'lava_bucket', search: 'spyglass', check: 'gui/sprites/icon/checkmark',
   main: 'ender_eye', export: 'chest_minecart', import: 'hopper_minecart', folder: 'minecart', farm: 'iron_hoe',
   owned: 'emerald', nofarm: 'barrier', done: 'emerald', missing: 'redstone', sort: 'hopper', warning: 'gunpowder',
   location: 'filled_map', group: 'bundle', theme: 'painting', language: 'oak_sign', animation: 'firework_rocket',
-  close: 'barrier', add: 'slime_ball', pickaxe: 'iron_pickaxe', nonfarm: 'flint', unknown: 'knowledge_book',
+  close: 'gui/sprites/pending_invite/reject', add: 'slime_ball', pickaxe: 'iron_pickaxe', nonfarm: 'flint', unknown: 'knowledge_book',
   build: 'brick', menu: 'stick',
 };
 
 let n = 0;
 for (const [name, tex] of Object.entries(UI_ICONS)) {
-  const f = [path.join(TEX, `${tex}.png`), path.join(SRC, 'mc-assets', 'jar', 'assets', 'minecraft', 'textures', 'block', `${tex}.png`)].find(p => fs.existsSync(p));
+  const f = ['item/', 'block/', ''].map(d => path.join(TEXTURES, `${d}${tex}.png`)).find(p => fs.existsSync(p));
   if (!f) { console.warn('[ui-icons] missing', name, tex); continue; }
   const src = PNG.sync.read(fs.readFileSync(f));
   const w = src.width, h = Math.min(src.width, src.height), S = 2;

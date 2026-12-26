@@ -11,8 +11,9 @@
     "data:prepare": "node scripts/prepare-assets.mjs",
     "data:db": "node scripts/build-db.mjs",
     "data:icons": "node scripts/build-icons.mjs",
+    "data:theme": "node scripts/make-ui-icons.mjs && node scripts/make-mc-theme.mjs",
     "data:validate": "node scripts/validate-db.mjs",
-    "data": "npm run data:db && npm run data:icons && npm run data:validate"
+    "data": "npm run data:db && npm run data:icons && npm run data:theme && npm run data:validate"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.12.5",

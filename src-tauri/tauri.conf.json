@@ -12,7 +12,7 @@
   "app": {
     "windows": [],
     "security": {
-      "csp": "default-src 'self' ipc: http://ipc.localhost http://mtr.localhost mtr:; img-src 'self' data: http://mtr.localhost mtr:; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
+      "csp": "default-src 'self' ipc: http://ipc.localhost http://mtr.localhost mtr:; img-src 'self' data: http://mtr.localhost mtr:; style-src 'self' 'unsafe-inline'; font-src 'self' data: http://mtr.localhost mtr:"
     }
   },
   "bundle": {

@@ -9,6 +9,7 @@ import * as io from '../platform';
 import { useStore } from '../store';
 import { RawTable } from './Materials';
 import { Icon, UiIcon } from './Icon';
+import { applyTheme } from './theme';
 
 const hexToRgba = (hex: string, a: number) => {
   const h = hex.trim().replace('#', '');
@@ -29,12 +30,13 @@ export function Mini() {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [showOther, setShowOther] = useState(false);
 
-  // translucent background following the opacity setting
+  // translucent background following theme + opacity (theme first, so --bg is the right one)
   useEffect(() => {
+    applyTheme(settings.theme);
     const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg') || '#f7f9fc';
     document.documentElement.style.background = 'transparent';
     document.body.style.background = hexToRgba(bg, perceived(settings.miniOpacity));
-  }, [settings.miniOpacity]);
+  }, [settings.miniOpacity, settings.theme]);
   useEffect(() => { void io.setOnTop(settings.miniOnTop); }, [settings.miniOnTop]);
   useEffect(() => {
     let h: ReturnType<typeof setTimeout> | null = null;

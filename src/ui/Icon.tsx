@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { iconUrl } from '../platform';
+import { assetBase, iconUrl } from '../platform';
+import { useStore } from '../store';
 
 const PALETTE = ['#c9783f', '#5f9a45', '#3f7fd0', '#9b59b6', '#d9822b', '#16a085', '#c0392b', '#7f8c8d'];
 
@@ -51,12 +52,17 @@ const PATHS = {
   language: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18',
   animation: 'M13 3L5 14h6l-1 7 8-11h-6z',
   sort: 'M8 4v16M4 16l4 4 4-4M16 20V4M12 8l4-4 4 4',
+  theme: 'M12 3a9 9 0 1 0 0 18c2 0 2-1.5 1.5-2.5-.7-1.5.3-3 2-3H18a3 3 0 0 0 3-3C21 7 17 3 12 3zM7.5 12h.01M9.5 8h.01M14.5 8h.01',
   chevron: 'M9 6l6 6-6 6',
   menu: 'M5 12h.01M12 12h.01M19 12h.01',
 } as const;
 export type UiIconName = keyof typeof PATHS;
+/** Plain controls keep their line shape in the Minecraft themes; everything else becomes an item sprite. */
+const SHAPES: UiIconName[] = ['chevron', 'menu', 'sort'];
 
 export function UiIcon({ name, size = 18, className = '' }: { name: UiIconName; size?: number; className?: string }) {
+  const pixel = useStore(s => s.settings.theme.startsWith('mc')) && !SHAPES.includes(name);
+  if (pixel) return <img className={`ui-ico ${className}`} src={`${assetBase}icons/ui/${name}.png`} width={size} height={size} alt="" draggable={false} />;
   return <svg className={`ui-ico ${className}`} width={size} height={size} viewBox="0 0 24 24" aria-hidden><path d={PATHS[name]} /></svg>;
 }
 

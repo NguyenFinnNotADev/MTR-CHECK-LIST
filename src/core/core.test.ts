@@ -56,13 +56,15 @@ describe('resolve + grouping', () => {
   });
   it('builds a view with farmable / non-farmable split and owned farms first', () => {
     const v = buildView(db, project, { ...map, ownedFarms: ['tree_spruce'] }, { sort: 'farm', reverse: false, lang: 'en', search: '', filter: 'all' });
-    expect(v.missing.farmable[0].group.id).toBe('spruce');
+    expect(v.missing.farmOwned.map(g => g.group.id)).toContain('spruce');
+    for (const list of [v.missing.farmOwned, v.missing.farmNotOwned, v.missing.nonFarmable])
+      for (let i = 1; i < list.length; i++) expect(list[i - 1].whole.types).toBeGreaterThanOrEqual(list[i].whole.types);
     expect(v.missing.nonFarmable.some(g => g.group.id === 'deepslate')).toBe(true);
     expect(v.counts).toEqual({ all: 198, none: 198, collecting: 0, done: 0 });
   });
   it('searches Vietnamese without diacritics', () => {
     const v = buildView(db, project, map, { sort: 'farm', reverse: false, lang: 'vi', search: 'len', filter: 'all' });
-    const ids = [...v.missing.farmable, ...v.missing.nonFarmable].flatMap(g => g.items.map(i => i.key));
+    const ids = [...v.missing.farmNotOwned, ...v.missing.nonFarmable].flatMap(g => g.items.map(i => i.key));
     expect(ids).toContain('lime_wool');
   });
 });
@@ -132,7 +134,7 @@ describe('state + format', () => {
   it('rows and groups keep their place while statuses change', () => {
     const project = createProject(db, parseLitematica(sampleText), '', 'm1');
     const opts = { sort: 'farm', reverse: false, lang: 'en', search: '', filter: 'all' } as const;
-    const order = (p: typeof project) => [...buildView(db, p, map, opts).missing.farmable].flatMap(g => [g.key, ...g.items.map(i => i.key)]);
+    const order = (p: typeof project) => buildView(db, p, map, opts).missing.farmNotOwned.flatMap(g => [g.key, ...g.items.map(i => i.key)]);
     const patch = (key: string, s: 'collecting' | 'done') => ({ ...project, items: project.items.map(i => (i.key === key ? setStatus(i, s) : i)) });
     expect(order(patch('cyan_banner', 'collecting'))).toEqual(order(project));
     expect(order(patch('cyan_banner', 'done'))).toEqual(order(project).filter(k => k !== 'cyan_banner'));
