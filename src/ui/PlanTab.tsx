@@ -62,8 +62,7 @@ export function PlanTab() {
         return (
           <section key={p.farmId} className="group">
             <div className="ghead" onClick={() => setOpen({ ...open, [p.farmId]: !isOpen })}>
-              <span className={`chev ${isOpen ? 'open' : ''}`}>▸</span>
-              <b>{f ? farmName(f, lang) : p.farmId}</b>
+              <button className="gname" aria-expanded={isOpen}><UiIcon name="chevron" size={16} /><b>{f ? farmName(f, lang) : p.farmId}</b></button>
               {p.owned ? <span className="farm ok">{t(lang, 'ownedFarm')}</span> : <span className="farm">{t(lang, 'owned')}?</span>}
               {note && <span className="howto"><UiIcon name="location" size={14} /> {note}</span>}
               <span className="cnt">{num(p.units)} {t(lang, 'units')} · {p.items.length} {t(lang, 'types')} · {p.projects.size} {t(lang, 'buildsN')}</span>
@@ -81,11 +80,10 @@ export function PlanTab() {
                     onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
                 </label>
                 {p.items.sort((a, b) => b.missing - a.missing).map(it => (
-                  <div key={`${it.projectId}-${it.key}`} className="row" onClick={() => selectProject(it.projectId)}>
+                  <div key={`${it.projectId}-${it.key}`} className="row plain" onClick={() => selectProject(it.projectId)}>
                     <Slot id={it.key} name={it.name} />
                     <div className="nm"><b>{itemName(db!, it.key, it.name, lang).main}</b><small>{it.projectName}</small></div>
                     <div className="qty">{num(it.missing)}<small>{t(lang, 'stillMissing')}</small></div>
-                    <div />
                   </div>
                 ))}
               </div>

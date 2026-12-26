@@ -16,4 +16,7 @@ export function formatQty(n: number, stack = 64): string {
   return '';
 }
 
+/** Rounded down, so 100% only shows when everything is there. */
+export const pct = (v: number) => `${Math.floor(v * 1000) / 10}%`;
+
 export const shulkers = (n: number, stack = 64) => Math.round((n / (27 * stack)) * 10) / 10;

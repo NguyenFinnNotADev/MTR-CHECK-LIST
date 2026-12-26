@@ -1,5 +1,4 @@
 export type Lang = 'en' | 'vi' | 'duo';
-export type Theme = 'white' | 'black' | 'gray' | 'beige' | 'blue' | 'medieval' | 'pink';
 export type SortMode = 'farm' | 'qty' | 'name';
 export type Status = 'none' | 'collecting' | 'done';
 
@@ -61,8 +60,6 @@ export interface Project {
   updatedAt: string;
   importFile?: string;
   items: ProjectItem[];
-  /** last clicked row + snapshot, used to settle it when the user moves on */
-  active?: { key: string; prevStatus: Status; collectedAtClick: number } | null;
   /** one snapshot per day with changes */
   history?: HistoryPoint[];
 }
@@ -80,7 +77,6 @@ export interface WindowBounds { x: number; y: number; w: number; h: number }
 
 export interface Settings {
   lang: Lang;
-  theme: Theme;
   sort: SortMode;
   reverse: boolean;
   currentProject: string | null;

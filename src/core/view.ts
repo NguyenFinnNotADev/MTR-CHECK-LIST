@@ -16,9 +16,8 @@ export interface View {
   missing: { farmable: ViewGroup[]; nonFarmable: ViewGroup[]; unclassified: ProjectItem[] };
   owned: ViewGroup[];
   ownedCount: number;
-  doneTypes: number;
-  totalTypes: number;
-  missingQty: number;
+  /** items per status, ignoring search / filter */
+  counts: Record<Status | 'all', number>;
   /** counts of what is currently shown (after search / filter) */
   visibleMissingTypes: number;
   visibleMissingQty: number;
@@ -61,17 +60,17 @@ function buildGroups(db: Db, items: ProjectItem[], map: GameMap | undefined): Ma
   return out;
 }
 
-const statusRank = (s: Status) => (s === 'collecting' ? 0 : s === 'none' ? 1 : 2);
-
-export function sortView(db: Db, groups: ViewGroup[], mode: SortMode, reverse: boolean, lang: Lang): ViewGroup[] {
+/** `whole` = the same groups with every item of the build: sorting by it keeps groups in place while items get done. */
+function sortView(db: Db, groups: ViewGroup[], whole: Map<string, ViewGroup>, mode: SortMode, reverse: boolean, lang: Lang): ViewGroup[] {
+  const all = (g: ViewGroup) => whole.get(g.key) ?? g;
   const nameOf = (g: ViewGroup) => groupName(g.group, lang).main;
   const cmp = (a: ViewGroup, b: ViewGroup) => {
     if (mode === 'farm') {
       const o = Number(b.ownedFarms.length > 0) - Number(a.ownedFarms.length > 0);
       if (o) return o;
-      return b.items.length - a.items.length || b.totalQty - a.totalQty || nameOf(a).localeCompare(nameOf(b));
+      return all(b).items.length - all(a).items.length || all(b).totalQty - all(a).totalQty || nameOf(a).localeCompare(nameOf(b));
     }
-    if (mode === 'qty') return b.totalQty - a.totalQty || nameOf(a).localeCompare(nameOf(b));
+    if (mode === 'qty') return all(b).totalQty - all(a).totalQty || nameOf(a).localeCompare(nameOf(b));
     return nameOf(a).localeCompare(nameOf(b), lang === 'en' ? 'en' : 'vi');
   };
   const itemCmp = (a: ProjectItem, b: ProjectItem) => {
@@ -83,7 +82,7 @@ export function sortView(db: Db, groups: ViewGroup[], mode: SortMode, reverse: b
   };
   const sign = reverse ? -1 : 1;
   for (const g of groups)
-    g.items.sort((a, b) => statusRank(a.status) - statusRank(b.status) || sign * itemCmp(a, b));
+    g.items.sort((a, b) => sign * itemCmp(a, b));
   return groups.sort((a, b) => sign * cmp(a, b));
 }
 
@@ -94,8 +93,10 @@ export function buildView(
   const visible = p.items.filter(it => matchesSearch(db, it, opts.search) && (opts.filter === 'all' || it.status === opts.filter));
   const notDone = visible.filter(i => i.status !== 'done');
   const done = visible.filter(i => i.status === 'done');
-  const missingGroups = sortView(db, [...buildGroups(db, notDone, map).values()], opts.sort, opts.reverse, opts.lang);
-  const ownedGroups = sortView(db, [...buildGroups(db, done, map).values()], opts.sort, opts.reverse, opts.lang);
+  const whole = buildGroups(db, p.items, map);
+  const missingGroups = sortView(db, [...buildGroups(db, notDone, map).values()], whole, opts.sort, opts.reverse, opts.lang);
+  const ownedGroups = sortView(db, [...buildGroups(db, done, map).values()], whole, opts.sort, opts.reverse, opts.lang);
+  const count = (s: Status) => p.items.filter(i => i.status === s).length;
   return {
     missing: {
       farmable: missingGroups.filter(g => g.farmable),
@@ -104,9 +105,7 @@ export function buildView(
     },
     owned: ownedGroups,
     ownedCount: done.length,
-    doneTypes: p.items.filter(i => i.status === 'done').length,
-    totalTypes: p.items.length,
-    missingQty: p.items.reduce((s, i) => s + missingQty(i), 0),
+    counts: { all: p.items.length, none: count('none'), collecting: count('collecting'), done: count('done') },
     visibleMissingTypes: notDone.length,
     visibleMissingQty: notDone.reduce((s, i) => s + missingQty(i), 0),
   };
@@ -123,5 +122,9 @@ export function groupRawTotals(db: Db, items: ProjectItem[]) {
   return { need, miss };
 }
 
-export const projectProgress = (p: Project) =>
-  p.items.length ? p.items.filter(i => i.status === 'done').length / p.items.length : 0;
+/** Blocks gathered so far; an item marked done counts in full. */
+export function projectQty(p: Project) {
+  let have = 0, total = 0;
+  for (const i of p.items) { total += i.total; have += i.status === 'done' ? i.total : Math.min(i.collected, i.total); }
+  return { have, total, ratio: total ? have / total : 0 };
+}

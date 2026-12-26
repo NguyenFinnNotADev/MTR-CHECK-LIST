@@ -32,7 +32,10 @@ Tool theo dõi thủ công, không đọc dữ liệu trong game. Bạn tự nh�
 - **Import file Litematica**: chọn file `material_list_*.txt`, đặt tên công trình và chọn map. Có thể đặt sẵn thư mục `config\litematica` trong Cài đặt để mở nhanh.
 - **Chia khu rõ ràng**: Chưa sở hữu ở trên, Đã sở hữu ở dưới đáy. Trong mỗi khu lại tách *Có máy farm* (kèm tên farm) và *Không thể farm*.
 - **Nhóm họ hàng**: item liên quan được gom chung, ví dụ thân gỗ sồi, ván, hàng rào, cửa sồi hoặc một loại đá và các chế phẩm của nó. Mặc định nhóm nào có farm làm ra nhiều loại nguyên liệu nhất sẽ đứng đầu. Có thể sắp xếp theo số lượng, theo tên, và đảo ngược thứ tự.
-- **3 trạng thái**: Chưa có → Đang thu thập (nhập số đã gom) → Đã đủ. Bấm sang item khác thì item cũ tự về đúng trạng thái: chưa đụng thì về Chưa có, gom đủ thì sang Đã đủ, gom dở thì giữ Đang thu thập.
+- **3 trạng thái**: Chưa có → Đang thu thập (nhập số đã gom) → Đã đủ. Bấm vào item chỉ mở chi tiết, không đổi trạng thái: nhập số thì item sang Đang thu thập, đủ số thì sang Đã đủ. Lỡ tay thì bấm **Hoàn tác** hoặc Ctrl+Z.
+- **Chọn nhiều item**: Ctrl + bấm hoặc Shift + bấm rồi đổi trạng thái một lần. Bàn phím: ↑ ↓ di chuyển, Enter mở, Space chọn, Ctrl+F tìm.
+- **Thu gọn nhóm** và mục lục nhóm bên phải để nhảy nhanh.
+- **Tiến độ tính theo số khối**, không chỉ theo số loại đã xong.
 - **Nguyên liệu thô**: item craft được sẽ hiện bảng nguyên liệu gốc, tính đúng số lần craft (làm tròn lên mỗi bước). Có tổng nguyên liệu thô cho cả nhóm.
 - **Quy đổi stack / shulker** cho số lượng lớn.
 - **Icon 3D kiểu túi đồ** được dựng từ model của bản 1.21.11: block nhìn nghiêng như trong inventory, kể cả các item dạng entity (rương, giường, đầu mob…).
@@ -51,9 +54,9 @@ Tool theo dõi thủ công, không đọc dữ liệu trong game. Bạn tự nh�
 - Đồng bộ 2 chiều với cửa sổ chính. Có tuỳ chọn ẩn cửa sổ chính khi mở cửa sổ nhỏ.
 
 ### Giao diện
-- **7 theme**: trắng, đen, xám, be cozy, xanh dương pastel, nâu medieval, hồng pastel.
-- Font pixel **VT323** cho tiêu đề và số, **Nunito** cho chữ thường, dễ đọc và có đủ dấu tiếng Việt.
-- Icon giao diện kiểu pixel lấy từ item Minecraft.
+- **Một theme duy nhất**: sáng, tối giản, nhấn xanh dương.
+- Font hệ thống **Segoe UI** của Windows, dễ đọc và có đủ dấu tiếng Việt.
+- Icon giao diện dạng nét đơn giản; icon item vẫn giống trong game.
 - **Animation 3 mức**: Tắt / Ít / Full. Full có cuộn mượt với motion blur và hiệu ứng nổi, tốn RAM hơn.
 - Màn hình loading khi mở app, màn hình "Đang lưu…" khi tắt để không mất dữ liệu.
 
@@ -68,7 +71,7 @@ Tool theo dõi thủ công, không đọc dữ liệu trong game. Bạn tự nh�
 2. Trong game: mở schematic bằng Litematica → **Material List** → nút **Write to file**.
    File nằm ở `<instance>\config\litematica\material_list_….txt`.
 3. Mở `MTR Check list.exe` → **Chọn file Litematica…** → đặt tên công trình và chọn map.
-4. Bấm vào một item để chuyển sang *Đang thu thập* rồi nhập số đã gom. Đủ số thì item tự chuyển *Đã đủ* và xuống khu *Đã sở hữu*.
+4. Bấm vào một item rồi nhập số đã gom, item tự chuyển *Đang thu thập*. Đủ số thì item tự chuyển *Đã đủ* và xuống khu *Đã sở hữu*.
 5. Vào tab **Map & Farm** để tick các farm đã có trong map.
 
 > Cần WebView2 Runtime. Windows 10/11 thường đã có sẵn.
@@ -88,7 +91,7 @@ Yêu cầu: Node.js 20+, Rust (stable, MSVC), Visual Studio Build Tools 2022 và
 
 ```powershell
 npm install
-npm run dev                 # chạy giao diện trên trình duyệt (dữ liệu demo: ?demo&theme=beige&lang=vi)
+npm run dev                 # chạy giao diện trên trình duyệt (dữ liệu demo: ?demo&lang=vi)
 npx tauri dev               # chạy app desktop
 powershell -ExecutionPolicy Bypass -File scripts\release.ps1   # test + build exe portable
 ```
@@ -133,7 +136,7 @@ Mã nguồn phát hành theo giấy phép [MIT](LICENSE). MTR Check list là d�
 - Raw-material breakdown for craftable items, per item and per group, with stack and shulker conversion.
 - Several projects and maps: tick the farms you own per map, notes per map for items and farms, a farm-priority plan and daily history.
 - An always-on-top **mini window** for the items you are collecting, synced with the main window.
-- 7 themes, a VT323 pixel font, EN / VI / bilingual item names, and three animation levels.
+- A clean, minimal light theme with a blue accent, EN / VI / bilingual item names, and three animation levels.
 - Portable data next to the exe, atomic saves and 10 automatic backups, about 140 MB RAM.
 
 **Use:** download the release zip and unzip it. In game, use Litematica → Material List → *Write to file*. Then open `MTR Check list.exe` → *Pick Litematica file…*.

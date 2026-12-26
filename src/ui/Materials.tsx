@@ -1,20 +1,34 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { tweenNumber } from './motion';
 import { farmName, groupName, itemName } from '../core/db';
-import { formatQty, num, shulkers } from '../core/format';
+import { formatQty, num, pct, shulkers } from '../core/format';
 import { isCraftable, rawMaterials, rawTree, type RawNode } from '../core/raw';
 import { missingQty, progress } from '../core/state';
 import type { Db, GameMap, Lang, Project, ProjectItem, SortMode, Status } from '../core/types';
-import { buildView, groupRawTotals, type ViewGroup } from '../core/view';
+import { buildView, groupRawTotals, projectQty, type ViewGroup } from '../core/view';
 import { t } from '../i18n';
 import { useStore } from '../store';
 import { ClassifyDialog, Confirm, Dialog, Prompt } from './Dialogs';
 import { Icon, Slot, UiIcon } from './Icon';
+import { SearchBox } from './SearchBox';
 
 const stackOf = (db: Db, key: string) => db.items.get(key)?.stack ?? 64;
 
+/** Tick a row; with Shift, everything between it and the last ticked row. */
+let anchor: string | null = null;
+function pickRow(key: string, range: boolean) {
+  const { selected, setSelected } = useStore.getState();
+  const keys = [...document.querySelectorAll<HTMLElement>('.row[data-key]')].map(r => r.dataset.key!);
+  const from = anchor ? keys.indexOf(anchor) : -1, to = keys.indexOf(key);
+  if (range && from >= 0) setSelected([...new Set([...selected, ...keys.slice(Math.min(from, to), Math.max(from, to) + 1)])]);
+  else setSelected(selected.includes(key) ? selected.filter(k => k !== key) : [...selected, key]);
+  anchor = key;
+}
+
+const STATUSES: Status[] = ['none', 'collecting', 'done'];
+
 export function Materials({ project }: { project: Project }) {
-  const { db, maps, settings, search, setSearch, setSettings, openMini } = useStore();
+  const { db, maps, settings, search, setSearch, setSettings, openMini, closedGroups, closeGroups, selected, setSelected, setItemStatus } = useStore();
   const lang = settings.lang;
   const map = maps.find(m => m.id === project.mapId);
   const view = useMemo(
@@ -22,77 +36,125 @@ export function Materials({ project }: { project: Project }) {
     [db, project, map, settings.sort, settings.reverse, lang, search, settings.statusFilter],
   );
   const [classify, setClassify] = useState<string | null>(null);
-  const pr = view.totalTypes ? view.doneTypes / view.totalTypes : 0;
+  const { have, total, ratio } = projectQty(project);
   const sorts: [SortMode, Parameters<typeof t>[1]][] = [['farm', 'sortFarm'], ['qty', 'sortQty'], ['name', 'sortName']];
-  const filters: (Status | 'all')[] = ['all', 'none', 'collecting', 'done'];
-  const empty = !view.missing.farmable.length && !view.missing.nonFarmable.length && !view.missing.unclassified.length && !view.owned.length;
+  const { farmable, nonFarmable, unclassified } = view.missing;
+  const missing = [...farmable, ...nonFarmable];
+  const empty = !missing.length && !unclassified.length && !view.owned.length;
+  const allKeys = [...missing.map(g => g.key), ...view.owned.map(g => `o-${g.key}`)];
+  const allClosed = allKeys.every(k => closedGroups[k]);
+  const tools = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('.overlay')) return;
+      const typing = e.target instanceof HTMLInputElement && e.target.type === 'text';
+      const s = useStore.getState();
+      if (e.ctrlKey && e.key.toLowerCase() === 'f') { e.preventDefault(); tools.current?.querySelector('input')?.focus(); }
+      else if (e.ctrlKey && e.key.toLowerCase() === 'z' && !typing && s.undo) { e.preventDefault(); s.undo.run(); }
+      else if (e.key === 'Escape' && !typing && s.selected.length) s.setSelected([]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const jump = (key: string) => {
+    closeGroups([key], false);
+    requestAnimationFrame(() => document.getElementById(`g-${key}`)?.scrollIntoView({ block: 'start' }));
+  };
+  const toc = (title: Parameters<typeof t>[1], groups: ViewGroup[]) => groups.length > 0 && (
+    <>
+      <div className="lbl">{t(lang, title)}</div>
+      {groups.map(g => <button key={g.key} onClick={() => jump(g.key)}><span>{groupName(g.group, lang).main}</span><em>{g.items.length}</em></button>)}
+    </>
+  );
 
   return (
     <>
       <header className="top">
-        <h1 title={project.name}>{project.name}</h1>
-        <span className="pill">{map?.name ?? '—'}</span>
-        <div className="prog">{view.doneTypes} / {view.totalTypes} {t(lang, 'types')}<div className="bar"><i style={{ width: `${pr * 100}%` }} /></div>{Math.round(pr * 100)}%</div>
-        <button className="btn" onClick={() => void openMini()}><UiIcon name="mini" />{t(lang, 'miniBtn')}</button>
-        <ProjectMenu project={project} />
+        <div className="titlerow">
+          <h1 title={project.name}>{project.name}</h1>
+          <span className="pill">{map?.name ?? '—'}</span>
+          <button className="btn" onClick={() => void openMini()}><UiIcon name="mini" />{t(lang, 'miniBtn')}</button>
+          <ProjectMenu project={project} />
+        </div>
+        <div className="prog">
+          <b>{pct(ratio)}</b>
+          <div className="bar"><i style={{ width: `${ratio * 100}%` }} /></div>
+          <span>{num(have)} / {num(total)} {t(lang, 'blocks')} · {view.counts.done} / {view.counts.all} {t(lang, 'types')}</span>
+        </div>
       </header>
-      <div className="tools">
-        <label className="searchbox"><UiIcon name="search" size={16} />
-          <input placeholder={t(lang, 'search')} value={search} onChange={e => setSearch(e.target.value)} /></label>
+      <div className="tools" ref={tools}>
+        <SearchBox lang={lang} value={search} onChange={setSearch} placeholder={t(lang, 'search')} />
         <div className="seg">
-          {sorts.map(([m, k]) => <button key={m} className={settings.sort === m ? 'on' : ''} onClick={() => setSettings({ sort: m })}>{t(lang, k)}</button>)}
+          {(['all', ...STATUSES] as const).map(f => (
+            <button key={f} className={settings.statusFilter === f ? 'on' : ''} onClick={() => setSettings({ statusFilter: f })}>{t(lang, f)} <em>{view.counts[f]}</em></button>
+          ))}
         </div>
-        <button className={`btn ${settings.reverse ? 'on' : ''}`} title={t(lang, 'reverse')} onClick={() => setSettings({ reverse: !settings.reverse })}>⇅</button>
-        <div className="seg">
-          {filters.map(f => <button key={f} className={settings.statusFilter === f ? 'on' : ''} onClick={() => setSettings({ statusFilter: f })}>{t(lang, f)}</button>)}
-        </div>
-        <div className="seg" style={{ marginLeft: 'auto' }}>
-          {(['en', 'vi', 'duo'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => setSettings({ lang: l })}>{l === 'en' ? 'EN' : l === 'vi' ? 'VI' : 'Duo'}</button>)}
+        <div className="sortbox">
+          <select value={settings.sort} title={t(lang, 'sortBy')} aria-label={t(lang, 'sortBy')} onChange={e => setSettings({ sort: e.target.value as SortMode })}>
+            {sorts.map(([m, k]) => <option key={m} value={m}>{t(lang, k)}</option>)}
+          </select>
+          <button className={`btn ${settings.reverse ? 'on' : ''}`} title={t(lang, 'reverse')} aria-label={t(lang, 'reverse')} aria-pressed={settings.reverse} onClick={() => setSettings({ reverse: !settings.reverse })}><UiIcon name="sort" size={16} /></button>
         </div>
       </div>
-      <div className="scroll">
-        {empty && <div className="empty"><p>{t(lang, 'noResults')}</p></div>}
-        {(view.missing.farmable.length > 0 || view.missing.nonFarmable.length > 0 || view.missing.unclassified.length > 0) && (
-          <div className="zone"><UiIcon name="pickaxe" size={24} />{t(lang, 'zoneMissing')} <em>{view.visibleMissingTypes} {t(lang, 'types')} · {num(view.visibleMissingQty)} {t(lang, 'blocks')}</em></div>
-        )}
-        {view.missing.farmable.length > 0 && <div className="sub"><UiIcon name="plan" size={16} />{t(lang, 'farmable')}</div>}
-        {view.missing.farmable.map(g => <GroupCard key={g.key} g={g} map={map} />)}
-        {view.missing.nonFarmable.length > 0 && <div className="sub"><UiIcon name="nonfarm" size={16} />{t(lang, 'nonFarmable')}</div>}
-        {view.missing.nonFarmable.map(g => <GroupCard key={g.key} g={g} map={map} />)}
-        {view.missing.unclassified.length > 0 && (
-          <>
-            <div className="sub"><UiIcon name="unknown" size={16} />{t(lang, 'unclassified')}</div>
-            <div className="group">
-              {view.missing.unclassified.map(it => (
-                <div key={it.key} className="row" style={{ cursor: 'default' }}>
-                  <Slot id={it.key} name={it.name} />
-                  <div className="nm"><b>{it.name}</b></div>
-                  <div className="qty">{num(it.total)}</div>
-                  <div className="st"><button className="btn" onClick={() => setClassify(it.name)}>{t(lang, 'classify')}</button></div>
-                </div>
-              ))}
+      <div className="listwrap">
+        <div className="scroll">
+          {empty && <div className="empty"><p>{t(lang, 'noResults')}</p></div>}
+          {!empty && (
+            <div className="zone">
+              {view.visibleMissingTypes > 0 && <>{t(lang, 'zoneMissing')} <em>{view.visibleMissingTypes} {t(lang, 'types')} · {num(view.visibleMissingQty)} {t(lang, 'blocks')}</em></>}
+              {!search && <button className="link" onClick={() => closeGroups(allKeys, !allClosed)}>{t(lang, allClosed ? 'expandAll' : 'collapseAll')}</button>}
             </div>
-          </>
-        )}
-        {view.owned.length > 0 && <OwnedZone groups={view.owned} count={view.ownedCount} map={map} />}
+          )}
+          {farmable.length > 0 && <div className="sub"><UiIcon name="plan" size={16} />{t(lang, 'farmable')}</div>}
+          {farmable.map(g => <GroupCard key={g.key} g={g} map={map} />)}
+          {nonFarmable.length > 0 && <div className="sub"><UiIcon name="nonfarm" size={16} />{t(lang, 'nonFarmable')}</div>}
+          {nonFarmable.map(g => <GroupCard key={g.key} g={g} map={map} />)}
+          {unclassified.length > 0 && (
+            <>
+              <div className="sub"><UiIcon name="unknown" size={16} />{t(lang, 'unclassified')}</div>
+              <div className="group">
+                {unclassified.map(it => (
+                  <div key={it.key} className="row plain" style={{ cursor: 'default' }}>
+                    <Slot id={it.key} name={it.name} />
+                    <div className="nm"><b>{it.name}</b></div>
+                    <div className="qty">{num(it.total)}</div>
+                    <button className="btn" onClick={() => setClassify(it.name)}>{t(lang, 'classify')}</button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          {view.owned.length > 0 && <OwnedZone groups={view.owned} count={view.ownedCount} map={map} />}
+        </div>
+        {missing.length > 1 && <nav className="toc" aria-label={t(lang, 'jumpTo')}>{toc('farmable', farmable)}{toc('nonFarmable', nonFarmable)}</nav>}
       </div>
+      {selected.length > 0 && (
+        <div className="bulk" role="toolbar">
+          <b>{selected.length} {t(lang, 'selectedN')}</b>
+          {STATUSES.map(s => <button key={s} className="btn" onClick={() => { setItemStatus(selected, s); setSelected([]); }}>{t(lang, s)}</button>)}
+          <button className="link" onClick={() => setSelected([])}>{t(lang, 'clearSelection')}</button>
+        </div>
+      )}
       {classify && <ClassifyDialog rawName={classify} onClose={() => setClassify(null)} />}
     </>
   );
 }
 
 function OwnedZone({ groups, count, map }: { groups: ViewGroup[]; count: number; map?: GameMap }) {
-  const { settings, setSettings } = useStore();
+  const { settings, setSettings, search } = useStore();
   const lang = settings.lang;
-  const collapsed = settings.ownedCollapsed;
+  // searching or filtering for finished items always shows them
+  const collapsed = settings.ownedCollapsed && !search && settings.statusFilter !== 'done';
   const sample = groups.flatMap(g => g.items).slice(0, 8);
   return (
     <>
-      <div className="ownedbar" onClick={() => setSettings({ ownedCollapsed: !collapsed })}>
+      <button className="ownedbar" aria-expanded={!collapsed} onClick={() => setSettings({ ownedCollapsed: !collapsed })}>
         <UiIcon name="owned" size={22} />{t(lang, 'zoneOwned')} · {count} {t(lang, 'types')}
-        <div className="ics">{sample.map(i => <Icon key={i.key} id={i.key} name={i.name} />)}</div>
-        <span className="tl">{collapsed ? `${t(lang, 'expand')} ▸` : `${t(lang, 'collapse')} ▾`}</span>
-      </div>
+        <span className="ics">{sample.map(i => <Icon key={i.key} id={i.key} name={i.name} />)}</span>
+        <span className="tl">{t(lang, collapsed ? 'expand' : 'collapse')}</span>
+      </button>
       {!collapsed && <div className="owned-zone" style={{ display: 'contents' }}>{groups.map(g => <GroupCard key={`o-${g.key}`} g={g} map={map} owned />)}</div>}
     </>
   );
@@ -103,18 +165,27 @@ function ProjectMenu({ project }: { project: Project }) {
   const lang = settings.lang;
   const [open, setOpen] = useState(false);
   const [dlg, setDlg] = useState<null | 'rename' | 'reset' | 'delete' | 'move' | 'history'>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const out = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('pointerdown', out);
+    window.addEventListener('keydown', esc);
+    return () => { window.removeEventListener('pointerdown', out); window.removeEventListener('keydown', esc); };
+  }, [open]);
   const go = (d: typeof dlg) => { setOpen(false); setDlg(d); };
   return (
-    <div className="menu">
-      <button className="btn" onClick={() => setOpen(!open)} aria-label="menu">⋯</button>
+    <div className="menu" ref={box}>
+      <button className="btn" onClick={() => setOpen(!open)} aria-label="menu" aria-expanded={open}><UiIcon name="menu" /></button>
       {open && (
-        <div className="menu-list" onMouseLeave={() => setOpen(false)}>
+        <div className="menu-list">
           <button onClick={() => go('history')}><UiIcon name="history" />{t(lang, 'history')}</button>
           <button onClick={() => go('rename')}><UiIcon name="rename" />{t(lang, 'rename')}</button>
           <button onClick={() => go('move')}><UiIcon name="maps" />{t(lang, 'changeMap')}</button>
           <button onClick={() => { setOpen(false); duplicate(project.id); }}><UiIcon name="duplicate" />{t(lang, 'duplicate')}</button>
           <button onClick={() => go('reset')}><UiIcon name="reset" />{t(lang, 'reset')}</button>
-          <button onClick={() => go('delete')} style={{ color: '#c0392b' }}><UiIcon name="delete" />{t(lang, 'delete')}</button>
+          <button onClick={() => go('delete')} className="danger"><UiIcon name="delete" />{t(lang, 'delete')}</button>
         </div>
       )}
       {dlg === 'history' && <HistoryDialog project={project} onClose={() => setDlg(null)} />}
@@ -134,22 +205,28 @@ function ProjectMenu({ project }: { project: Project }) {
 }
 
 const GroupCard = memo(function GroupCard({ g, map, owned }: { g: ViewGroup; map?: GameMap; owned?: boolean }) {
-  const { db, settings, openGroups, toggleGroup, toggleFarm } = useStore();
+  const { db, settings, openGroups, toggleGroup, toggleFarm, closedGroups, closeGroups, search } = useStore();
+  const [askFarm, setAskFarm] = useState<string | null>(null);
   const lang = settings.lang;
   const name = groupName(g.group, lang);
   const derived = g.group.derived;
   const hasRaw = g.items.some(i => isCraftable(db!, i.key));
-  const open = !!openGroups[(owned ? 'o-' : '') + g.key];
+  const id = (owned ? 'o-' : '') + g.key;
+  const closed = !!closedGroups[id] && !search; // search results are never hidden
+  const open = !closed && !!openGroups[id];
+  const asked = askFarm ? db!.farms.get(askFarm) : undefined;
+  const askedOwned = !!askFarm && !!map?.ownedFarms.includes(askFarm);
   return (
-    <section className="group">
-      <div className="ghead" onClick={() => hasRaw && toggleGroup((owned ? 'o-' : '') + g.key)} title={hasRaw ? t(lang, 'groupRaw') : undefined}>
-        {hasRaw && <span className={`chev ${open ? 'open' : ''}`}>▸</span>}
-        <b>{name.main}</b>
+    <section className="group" id={`g-${id}`}
+      // size used while the card is off screen: header + rows
+      style={{ containIntrinsicSize: `auto ${42 + (closed ? 0 : g.items.length * 49)}px` }}>
+      <div className="ghead" onClick={() => closeGroups([id], !closed)}>
+        <button className="gname" aria-expanded={!closed}><UiIcon name="chevron" size={16} /><b>{name.main}</b></button>
         {name.sub && <span className="gsub">{name.sub}</span>}
         {g.farmable && derived && g.farms.length > 2 ? (
           <span className={`farm ${g.ownedFarms.length === g.farms.length ? 'ok' : ''}`}
             title={g.farms.map(fid => { const f = db!.farms.get(fid); return `${map?.ownedFarms.includes(fid) ? '✔ ' : '• '}${f ? farmName(f, lang) : fid}`; }).join('\n')}>
-            <UiIcon name="group" size={14} />{t(lang, 'byRawMaterials')} · {g.ownedFarms.length}/{g.farms.length} farm
+            <UiIcon name="raw" size={14} />{t(lang, 'byRawMaterials')} · {g.ownedFarms.length}/{g.farms.length} farm
           </span>
         ) : g.farmable ? g.farms.map(fid => {
           const f = db!.farms.get(fid);
@@ -157,7 +234,7 @@ const GroupCard = memo(function GroupCard({ g, map, owned }: { g: ViewGroup; map
           const has = map?.ownedFarms.includes(fid);
           return (
             <button key={fid} className={`farm ${has ? 'ok' : ''}`} title={map?.farmNotes?.[fid] ? `📍 ${map.farmNotes[fid]}` : map?.name}
-              onClick={e => { e.stopPropagation(); if (map) toggleFarm(map.id, fid); }}>
+              onClick={e => { e.stopPropagation(); if (map) setAskFarm(fid); }}>
               {has && <UiIcon name="owned" size={14} />}{farmName(f, lang)}{has ? ` · ${t(lang, 'owned')}` : ''}
             </button>
           );
@@ -168,9 +245,15 @@ const GroupCard = memo(function GroupCard({ g, map, owned }: { g: ViewGroup; map
           </>
         )}
         <span className="cnt">{g.items.length} {t(lang, 'types')} · {num(g.totalQty)}</span>
+        {hasRaw && <button className={`btn rawbtn ${open ? 'on' : ''}`} title={t(lang, 'groupRaw')} aria-label={t(lang, 'groupRaw')} aria-pressed={open}
+          onClick={e => { e.stopPropagation(); closeGroups([id], false); if (!closed || !openGroups[id]) toggleGroup(id); }}><UiIcon name="raw" size={16} /></button>}
       </div>
+      {asked && map && (
+        <Confirm lang={lang} safe text={`${farmName(asked, lang)}: ${t(lang, askedOwned ? 'farmAskNotOwned' : 'farmAskOwned')} ${map.name}.`}
+          yes={t(lang, askedOwned ? 'unmarkOwned' : 'markOwned')} onYes={() => toggleFarm(map.id, asked.id)} onClose={() => setAskFarm(null)} />
+      )}
       {open && <GroupRaw items={g.items} />}
-      {g.items.map((it, i) => <ItemRow key={it.key} it={it} map={map} idx={i} />)}
+      {!closed && g.items.map((it, i) => <ItemRow key={it.key} it={it} map={map} idx={i} />)}
     </section>
   );
 });
@@ -201,17 +284,34 @@ function GroupRaw({ items }: { items: ProjectItem[] }) {
 }
 
 const ItemRow = memo(function ItemRow({ it, map, idx = 0 }: { it: ProjectItem; map?: GameMap; idx?: number }) {
-  const { db, settings, clickItem, setItemStatus, setItemNote } = useStore();
-  const celebrate = useStore(s => s.justDone?.key === it.key && Date.now() - s.justDone.at < 1500);
+  const { db, settings, toggleItem, setItemStatus, setItemNote } = useStore();
+  const open = useStore(s => !!s.openItems[it.key]);
+  const picked = useStore(s => s.selected.includes(it.key));
+  const celebrate = useStore(s => it.status === 'done' && s.justDone?.key === it.key && Date.now() - s.justDone.at < 1500);
   const lang = settings.lang;
   const [editNote, setEditNote] = useState(false);
   const name = itemName(db!, it.key, it.name, lang);
   const stack = stackOf(db!, it.key);
   const sub = formatQty(it.total, stack);
-  const statuses: Status[] = ['none', 'collecting', 'done'];
+  const p = progress(it);
+  const done = it.status === 'done';
   const note = map?.itemNotes?.[it.key];
   return (
-    <div className={`row ${it.status} ${celebrate ? 'celebrate' : ''}`} style={{ '--i': Math.min(idx, 16) } as React.CSSProperties} onClick={() => clickItem(it.key)}>
+    <div className={`row ${it.status} ${open ? 'open' : ''} ${picked ? 'picked' : ''} ${celebrate ? 'celebrate' : ''}`} style={{ '--i': Math.min(idx, 16) } as React.CSSProperties}
+      data-key={it.key} tabIndex={0} aria-label={name.main}
+      onClick={e => { if (e.ctrlKey || e.shiftKey) pickRow(it.key, e.shiftKey); else toggleItem(it.key); }}
+      onKeyDown={e => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === 'Enter') { e.preventDefault(); toggleItem(it.key); }
+        else if (e.key === ' ') { e.preventDefault(); pickRow(it.key, e.shiftKey); }
+        else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const rows = [...document.querySelectorAll<HTMLElement>('.row[data-key]')];
+          rows[rows.indexOf(e.currentTarget) + (e.key === 'ArrowDown' ? 1 : -1)]?.focus();
+        }
+      }}>
+      <input type="checkbox" className="pick" checked={picked} title={t(lang, 'selectHint')} aria-label={`${t(lang, 'selectItem')}: ${name.main}`}
+        onClick={e => e.stopPropagation()} onChange={e => pickRow(it.key, (e.nativeEvent as MouseEvent).shiftKey)} />
       <div className="slotwrap"><Slot id={it.key} name={it.name} />{celebrate && <span className="burst">{Array.from({ length: 8 }, (_, k) => <i key={k} />)}</span>}</div>
       <div className="nm">
         <b title={name.main}>{name.main}
@@ -228,12 +328,12 @@ const ItemRow = memo(function ItemRow({ it, map, idx = 0 }: { it: ProjectItem; m
         )}
       </div>
       <div className="qty">{num(it.total)}{sub && <small>{sub}</small>}</div>
-      <div className="st" onClick={e => e.stopPropagation()}>
-        {statuses.map(s => (
-          <button key={s} className={`${s} ${it.status === s ? 'on' : ''}`} onClick={() => setItemStatus(it.key, s)}>{t(lang, s)}</button>
-        ))}
+      <div className="got">
+        {!done && (it.collected > 0 || it.status === 'collecting') && <><div className="pb"><i style={{ width: `${p * 100}%` }} /></div><small>{num(it.collected)} · {pct(p)}</small></>}
       </div>
-      {it.status === 'collecting' && <CollectPanel it={it} stack={stack} />}
+      <button className={`donebtn ${done ? 'on' : ''}`} aria-pressed={done} title={t(lang, 'done')} aria-label={`${t(lang, 'done')}: ${name.main}`}
+        onClick={e => { e.stopPropagation(); setItemStatus(it.key, !done ? 'done' : it.collected > 0 ? 'collecting' : 'none'); }}><UiIcon name="check" size={16} /></button>
+      {open && <CollectPanel it={it} stack={stack} />}
     </div>
   );
 });
@@ -254,28 +354,34 @@ function CountUp({ value }: { value: number }) {
 
 /** Expanded panel for a collecting row: progress card (left) + raw materials table (right). */
 function CollectPanel({ it, stack }: { it: ProjectItem; stack: number }) {
-  const { db, settings, setItemCollected } = useStore();
+  const { db, settings, setItemCollected, setItemStatus, toggleItem } = useStore();
   const lang = settings.lang;
   const [draft, setDraft] = useState<string | null>(null);
   const p = progress(it);
   const miss = missingQty(it);
   const craftable = isCraftable(db!, it.key);
-  const commit = (v: string) => { const n = parseInt(v.replace(/\s/g, ''), 10); if (!Number.isNaN(n)) setItemCollected(it.key, n); setDraft(null); };
+  const commit = (v: string) => { if (draft === null) return; const n = parseInt(v.replace(/\s/g, ''), 10); if (!Number.isNaN(n)) setItemCollected(it.key, n); setDraft(null); };
   const add = (n: number) => setItemCollected(it.key, Math.max(0, it.collected + n));
   const sh = shulkers(miss, stack);
   return (
     <div className="cpanel" onClick={e => e.stopPropagation()}>
       <div className="ccard prog-card">
-        <h4>{t(lang, 'progress')}</h4>
-        <div className="big"><CountUp value={it.collected} /><span>/ {num(it.total)}</span><em>{Math.round(p * 100)}%</em></div>
+        <div className="seg" role="group" aria-label={t(lang, 'status')}>
+          {STATUSES.map(s => <button key={s} className={it.status === s ? 'on' : ''} aria-pressed={it.status === s} onClick={() => setItemStatus(it.key, s)}>{t(lang, s)}</button>)}
+        </div>
+        <div className="big"><CountUp value={it.collected} /><span>/ {num(it.total)}</span><em>{pct(p)}</em></div>
         <div className="pb"><i style={{ width: `${p * 100}%` }} /></div>
         <div className="ctl">
           <button onClick={() => add(-stack)}>−{stack}</button>
-          <input type="text" inputMode="numeric" aria-label={t(lang, 'collected')} value={draft ?? String(it.collected)}
+          <input type="text" inputMode="numeric" aria-label={t(lang, 'collected')} autoFocus onFocus={e => e.target.select()} value={draft ?? String(it.collected)}
             onChange={e => setDraft(e.target.value.replace(/[^\d\s]/g, ''))}
             onBlur={e => commit(e.target.value)}
             onKeyDown={e => {
               if (e.key === 'Enter') commit((e.target as HTMLInputElement).value);
+              if (e.key === 'Escape') { // focusing the row blurs the field, which keeps what was typed
+                e.currentTarget.closest<HTMLElement>('.row')?.focus();
+                if (useStore.getState().openItems[it.key]) toggleItem(it.key);
+              }
               if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
                 e.preventDefault();
                 add((e.shiftKey ? stack : 1) * (e.key === 'ArrowUp' ? 1 : -1));
@@ -284,6 +390,7 @@ function CollectPanel({ it, stack }: { it: ProjectItem; stack: number }) {
             }} />
           <button onClick={() => add(stack)}>+{stack}</button>
           <button onClick={() => add(27 * stack)}>{t(lang, 'shulkerBtn')}</button>
+          {miss > 0 && <button className="fill" onClick={() => setItemCollected(it.key, it.total)}>{t(lang, 'fillAll')} (+{num(miss)})</button>}
         </div>
         <div className="hint">{t(lang, 'stillMissing')} {num(miss)}{sh >= 0.1 ? ` · ≈ ${sh} shulker` : ''}</div>
       </div>

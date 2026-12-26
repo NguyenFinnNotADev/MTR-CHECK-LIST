@@ -29,13 +29,12 @@ export function Mini() {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const [showOther, setShowOther] = useState(false);
 
-  // translucent background following theme + opacity (theme applied first so --bg is correct)
+  // translucent background following the opacity setting
   useEffect(() => {
-    document.documentElement.dataset.theme = settings.theme;
-    const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg') || '#f3e9d7';
+    const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg') || '#f7f9fc';
     document.documentElement.style.background = 'transparent';
     document.body.style.background = hexToRgba(bg, perceived(settings.miniOpacity));
-  }, [settings.miniOpacity, settings.theme]);
+  }, [settings.miniOpacity]);
   useEffect(() => { void io.setOnTop(settings.miniOnTop); }, [settings.miniOnTop]);
   useEffect(() => {
     let h: ReturnType<typeof setTimeout> | null = null;
@@ -72,13 +71,13 @@ export function Mini() {
           <b>{groupName(g, lang).main}</b>
           {others.length > 0 && (
             <button className="btn" onClick={() => setOpenGroups({ ...openGroups, [g.id]: !open })}>
-              {open ? '▾' : '▸'} {collecting.length ? t(lang, 'sameGroup') : t(lang, 'none')} ({others.length})
+              <UiIcon name="chevron" size={12} className={open ? 'open' : ''} />{collecting.length ? t(lang, 'sameGroup') : t(lang, 'none')} ({others.length})
             </button>
           )}
         </div>
         {collecting.map(it => <MiniItem key={it.key} it={it} map={map} />)}
         {open && others.map(it => (
-          <button key={it.key} className="mini-other" onClick={() => useStore.getState().clickItem(it.key)}>
+          <button key={it.key} className="mini-other" onClick={() => useStore.getState().setItemStatus(it.key, 'collecting')}>
             <Icon id={it.key} name={it.name} />
             <span>{itemName(db!, it.key, it.name, lang).main}</span>
             <em>{num(it.total)}</em>
@@ -95,8 +94,6 @@ export function Mini() {
           {projList.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         <button className={`btn ${settings.miniOnTop ? 'on' : ''}`} title={t(lang, 'onTop')} onClick={() => setSettings({ miniOnTop: !settings.miniOnTop })}><UiIcon name="pin" /></button>
-        <input type="range" min={0.35} max={1} step={0.05} value={settings.miniOpacity} title={`${t(lang, 'opacity')} ${Math.round(settings.miniOpacity * 100)}%`}
-          onChange={e => setSettings({ miniOpacity: Number(e.target.value) })} />
         <button className="btn" title={t(lang, 'miniMain')} onClick={() => void io.showMain()}><UiIcon name="main" /></button>
       </div>
       <div className="mini-list">
@@ -105,7 +102,7 @@ export function Mini() {
         {rest.length > 0 && (
           <>
             <button className="mini-section" onClick={() => setShowOther(!showOther)}>
-              {otherOpen ? '▾' : '▸'} {t(lang, 'otherGroups')} ({rest.length})
+              <UiIcon name="chevron" size={12} className={otherOpen ? 'open' : ''} />{t(lang, 'otherGroups')} ({rest.length})
             </button>
             {otherOpen && rest.map(groupCard)}
           </>
@@ -124,7 +121,7 @@ function MiniItem({ it, map }: { it: ProjectItem; map?: GameMap }) {
   const p = progress(it);
   const craftable = isCraftable(db!, it.key);
   const note = map?.itemNotes?.[it.key];
-  const commit = (v: string) => { const n = parseInt(v.replace(/\s/g, ''), 10); if (!Number.isNaN(n)) setItemCollected(it.key, n); setDraft(null); };
+  const commit = (v: string) => { if (draft === null) return; const n = parseInt(v.replace(/\s/g, ''), 10); if (!Number.isNaN(n)) setItemCollected(it.key, n); setDraft(null); };
   return (
     <div className="mini-item">
       <div className="mini-row">
@@ -141,10 +138,11 @@ function MiniItem({ it, map }: { it: ProjectItem; map?: GameMap }) {
           onChange={e => setDraft(e.target.value.replace(/[^\d\s]/g, ''))}
           onBlur={e => commit(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') commit((e.target as HTMLInputElement).value); }} />
+        <button onClick={() => setItemCollected(it.key, Math.max(0, it.collected - stack))}>−{stack}</button>
         <button onClick={() => setItemCollected(it.key, it.collected + stack)}>+{stack}</button>
         <button title={t(lang, 'shulkerBtn')} onClick={() => setItemCollected(it.key, it.collected + 27 * stack)}>+1 Shulker</button>
         {craftable && <button className={showRaw ? 'on' : ''} title={t(lang, 'showRaw')} onClick={() => setShowRaw(!showRaw)}><UiIcon name="raw" size={14} /></button>}
-        <button className="done" onClick={() => setItemStatus(it.key, 'done')}>✔ {t(lang, 'done')}</button>
+        <button className="done" title={t(lang, 'done')} aria-label={t(lang, 'done')} onClick={() => setItemStatus(it.key, 'done')}><UiIcon name="check" size={16} /></button>
       </div>
       {showRaw && craftable && <RawTable id={it.key} total={it.total} missing={missingQty(it)} lang={lang} compact />}
     </div>

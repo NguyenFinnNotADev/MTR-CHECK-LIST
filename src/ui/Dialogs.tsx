@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { farmName } from '../core/db';
 import type { DbGroup, Lang } from '../core/types';
 import { t } from '../i18n';
@@ -6,24 +7,34 @@ import { useStore } from '../store';
 import { UiIcon, type UiIconName } from './Icon';
 
 export function Dialog({ title, children, onClose, icon }: { title: string; children: ReactNode; onClose: () => void; icon?: UiIconName }) {
-  return (
-    <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}
-      onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
-      <div className="dialog" role="dialog" aria-label={title}>
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (!box.current?.contains(document.activeElement)) box.current?.focus(); }, []);
+  useEffect(() => {
+    // capture: Escape belongs to the dialog, not to the page under it
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  });
+  // on <body>: list cards use CSS containment, which would trap and clip a fixed overlay
+  return createPortal(
+    <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="dialog" role="dialog" aria-modal aria-label={title} ref={box} tabIndex={-1}>
         <h3>{icon && <UiIcon name={icon} size={24} />}{title}</h3>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
-export function Confirm({ text, onYes, onClose, yes, lang }: { text: string; onYes: () => void; onClose: () => void; yes?: string; lang: Lang }) {
+/** Focus starts on Cancel, so a stray Enter never confirms. */
+export function Confirm({ text, onYes, onClose, yes, lang, safe }: { text: string; onYes: () => void; onClose: () => void; yes?: string; lang: Lang; safe?: boolean }) {
   return (
-    <Dialog title={lang === 'en' ? 'Are you sure?' : 'Chắc chưa?'} icon="warning" onClose={onClose}>
+    <Dialog title={t(lang, 'sure')} icon={safe ? undefined : 'warning'} onClose={onClose}>
       <div>{text}</div>
       <div className="acts">
-        <button className="btn" onClick={onClose}>{t(lang, 'cancel')}</button>
-        <button className="btn primary" autoFocus onClick={() => { onYes(); onClose(); }}>{yes ?? t(lang, 'delete')}</button>
+        <button className="btn" autoFocus onClick={onClose}>{t(lang, 'cancel')}</button>
+        <button className={`btn primary ${safe ? '' : 'danger'}`} onClick={() => { onYes(); onClose(); }}>{yes ?? t(lang, 'delete')}</button>
       </div>
     </Dialog>
   );
@@ -42,6 +53,14 @@ export function Prompt({ title, initial, onOk, onClose, lang, allowEmpty }: { ti
       </form>
     </Dialog>
   );
+}
+
+/** "Spruce Sign → Done · Undo", shown for a few seconds after a change. */
+export function UndoToast() {
+  const { undo, clearUndo, settings } = useStore();
+  useEffect(() => { if (undo) { const h = setTimeout(clearUndo, 8000); return () => clearTimeout(h); } }, [undo, clearUndo]);
+  if (!undo) return null;
+  return <div className="undo" role="status"><span>{undo.text}</span><button onClick={undo.run}>{t(settings.lang, 'undo')}</button></div>;
 }
 
 /** Pick name + map for a freshly parsed list. */

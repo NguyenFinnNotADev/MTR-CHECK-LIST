@@ -35,5 +35,5 @@ export function duplicateProject(p: Project, name: string): Project {
 }
 
 export function resetProject(p: Project): Project {
-  return { ...p, active: null, items: p.items.map(i => ({ ...i, status: 'none', collected: 0 })) };
+  return { ...p, items: p.items.map(i => ({ ...i, status: 'none', collected: 0 })) };
 }

@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
-import { farmName } from '../core/db';
+import { Fragment, useMemo, useState } from 'react';
+import { farmName, fold } from '../core/db';
+import { buildFarmPlan } from '../core/plan';
 import { t } from '../i18n';
 import { useStore } from '../store';
 import { Dialog, Prompt } from './Dialogs';
+import { SearchBox } from './SearchBox';
 import { Slot, UiIcon } from './Icon';
 
 export function MapsTab() {
@@ -21,6 +23,15 @@ export function MapsTab() {
       return { f, icon, serves: serves.get(f.id) ?? [] };
     });
   }, [db, lang]);
+
+  const [q, setQ] = useState('');
+  const [show, setShow] = useState<'all' | 'owned' | 'missing'>('all');
+  const needed = useMemo(() => new Set(map ? buildFarmPlan(db!, Object.values(projects), map).map(p => p.farmId) : []), [db, projects, map]);
+  const shown = farms.filter(({ f, serves }) =>
+    (show === 'all' || map?.ownedFarms.includes(f.id) === (show === 'owned'))
+    && [f.en, f.vi, ...serves].some(s => fold(s).includes(fold(q))));
+  const sections = ([['farmsNeeded', true], ['farmsOther', false]] as const)
+    .map(([title, need]) => ({ title, list: shown.filter(x => needed.has(x.f.id) === need) })).filter(s => s.list.length);
 
   const count = (id: string) => Object.values(projects).filter(p => p.mapId === id).length;
 
@@ -42,8 +53,19 @@ export function MapsTab() {
         <div className="card" style={{ flex: 1, minWidth: 0 }}>
           <h2>{t(lang, 'farmsOn')} · {map.name}</h2>
           <p className="muted" style={{ marginTop: 0 }}>{t(lang, 'farmHint')} ({map.ownedFarms.length}/{farms.length})</p>
+          <div className="tools">
+            <SearchBox lang={lang} value={q} onChange={setQ} placeholder={t(lang, 'searchFarm')} />
+            <div className="seg">
+              {([['all', 'all'], ['owned', 'ownedFarm'], ['missing', 'notOwnedFarm']] as const).map(([v, k]) => (
+                <button key={v} className={show === v ? 'on' : ''} onClick={() => setShow(v)}>{t(lang, k)}</button>
+              ))}
+            </div>
+          </div>
+          {!sections.length && <p className="muted">{t(lang, 'noFarmMatch')}</p>}
+          {sections.map(sec => <Fragment key={sec.title}>
+          <div className="sub">{t(lang, sec.title)} · {sec.list.length}</div>
           <div className="farmgrid">
-            {farms.map(({ f, icon, serves }) => {
+            {sec.list.map(({ f, icon, serves }) => {
               const on = map.ownedFarms.includes(f.id);
               return (
                 <label key={f.id} className={`farmrow ${on ? 'on' : ''}`}>
@@ -64,6 +86,7 @@ export function MapsTab() {
               );
             })}
           </div>
+          </Fragment>)}
         </div>
       )}
       {dlg === 'add' && <Prompt lang={lang} title={t(lang, 'addMap')} initial="" onOk={v => addMap(v)} onClose={() => setDlg(null)} />}
@@ -78,8 +101,8 @@ export function MapsTab() {
             </select>
           </label>
           <div className="acts">
-            <button className="btn" onClick={() => setDlg(null)}>{t(lang, 'cancel')}</button>
-            <button className="btn primary" onClick={() => { deleteMap(map.id, moveTo || null); setDlg(null); }}>{t(lang, 'delete')}</button>
+            <button className="btn" autoFocus onClick={() => setDlg(null)}>{t(lang, 'cancel')}</button>
+            <button className="btn primary danger" onClick={() => { deleteMap(map.id, moveTo || null); setDlg(null); }}>{t(lang, 'delete')}</button>
           </div>
         </Dialog>
       )}

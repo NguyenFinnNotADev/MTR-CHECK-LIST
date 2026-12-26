@@ -8,14 +8,14 @@ import { installFullMotion } from './motion';
 import { Mini } from './Mini';
 import { PlanTab } from './PlanTab';
 import { useStore } from '../store';
-import { ImportDialog } from './Dialogs';
+import { ImportDialog, UndoToast } from './Dialogs';
 import { Icon, UiIcon } from './Icon';
 import { MapsTab } from './MapsTab';
 import { Materials } from './Materials';
 import { SettingsTab } from './SettingsTab';
 import { Sidebar } from './Sidebar';
 
-/** Dev-only: load the sample list with some progress, for screenshots. ?demo&theme=night&lang=vi&tab=maps */
+/** Dev-only: load the sample list with some progress, for screenshots. ?demo&lang=vi&tab=maps */
 let demoLoaded = false;
 async function loadDemo() {
   if (demoLoaded) return;
@@ -27,14 +27,12 @@ async function loadDemo() {
     s.importList(parseLitematica(text), '', s.maps[0].id);
     const st = useStore.getState();
     st.toggleFarm(st.maps[0].id, 'tree_spruce');
-    st.clickItem('stripped_spruce_wood');
     st.setItemCollected('stripped_spruce_wood', 3520);
-    for (const id of ['dirt', 'stone', 'melon', 'flower_pot', 'water_bucket', 'gold_block', 'torch']) st.setItemStatus(id, 'done');
-    st.clickItem('lime_wool');
+    st.setItemStatus(['dirt', 'stone', 'melon', 'flower_pot', 'water_bucket', 'gold_block', 'torch'], 'done');
     st.setItemCollected('lime_wool', 2000);
+    st.clearUndo();
   }
   const p: Record<string, unknown> = {};
-  if (q.get('theme')) p.theme = q.get('theme');
   if (q.get('lang')) p.lang = q.get('lang');
   useStore.getState().setSettings(p);
   if (q.get('tab')) useStore.getState().setTab(q.get('tab') as never);
@@ -61,7 +59,6 @@ export function App() {
       setTimeout(() => hideSplash(level === 'off'), Math.max(0, min - (performance.now() - t0)));
     });
   }, [init]);
-  useEffect(() => { document.documentElement.dataset.theme = settings.theme; }, [settings.theme]);
   useEffect(() => { if (toast) { const h = setTimeout(() => setToast(null), 4000); return () => clearTimeout(h); } }, [toast]);
   // save-before-close flows (Rust asks, the page saves with a visible screen, then confirms)
   useEffect(() => {
@@ -94,7 +91,7 @@ export function App() {
   if (!ready) return null;
   if (error) return <div className="empty" style={{ height: '100%', justifyContent: 'center' }}><h2>Lỗi</h2><p>{error}</p></div>;
 
-  if (isMini) return <>{<Mini />}{busy && <BusyOverlay kind={busy} lang={lang} />}</>;
+  if (isMini) return <><Mini /><UndoToast />{busy && <BusyOverlay kind={busy} lang={lang} />}</>;
   const project = settings.currentProject ? projects[settings.currentProject] : undefined;
   return (
     <div className={`app anim-${bootAnim}`}>
@@ -117,6 +114,7 @@ export function App() {
           onOk={(name, mapId) => importList(pending.parsed, name, mapId, pending.archived)}
           onClose={() => setPending(null)} />
       )}
+      <UndoToast />
       {(toast || saveError) && <div className="toast">{toast ?? `${t(lang, 'saveError')}: ${saveError}`}</div>}
       {busy && <BusyOverlay kind={busy} lang={lang} />}
     </div>

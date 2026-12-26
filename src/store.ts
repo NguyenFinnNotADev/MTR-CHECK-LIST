@@ -1,20 +1,19 @@
 import { create } from 'zustand';
-import { buildDb, slug, type RawDb } from './core/db';
+import { buildDb, farmName, itemName, slug, type RawDb } from './core/db';
 import type { ParsedList } from './core/parse';
 import { createProject, duplicateProject, newId, reresolve, resetProject } from './core/project';
 import { withHistory } from './core/plan';
-import { activateRow, setCollected, setStatus, settleActive } from './core/state';
+import { setCollected, setStatus } from './core/state';
 import type { AnimLevel, Db, DbGroup, GameMap, Project, ProjectItem, Settings, Status, UserOverrides } from './core/types';
+import { t } from './i18n';
 import * as io from './platform';
 
 export type Tab = 'materials' | 'plan' | 'maps' | 'settings';
 
 const DEFAULT_SETTINGS: Settings = {
-  lang: 'duo', theme: 'beige', sort: 'farm', reverse: false, currentProject: null, ownedCollapsed: false, statusFilter: 'all',
+  lang: 'duo', sort: 'farm', reverse: false, currentProject: null, ownedCollapsed: false, statusFilter: 'all',
   hideMainOnMini: false, miniOnTop: true, miniOpacity: 1, miniBounds: null, anim: 'lite', materialsDir: null,
 };
-const THEMES: Settings['theme'][] = ['white', 'black', 'gray', 'beige', 'blue', 'medieval', 'pink'];
-const OLD_THEME: Record<string, Settings['theme']> = { cabin: 'beige', night: 'black', meadow: 'blue' };
 
 interface State {
   ready: boolean;
@@ -28,6 +27,10 @@ interface State {
   tab: Tab;
   search: string;
   openGroups: Record<string, boolean>; // raw-total strip open state (per session)
+  closedGroups: Record<string, boolean>; // collapsed group cards (per session)
+  openItems: Record<string, boolean>; // rows whose detail panel is open
+  selected: string[]; // item keys ticked for a bulk change
+  undo: { text: string; run(): void } | null; // last change the user can take back
   selectedMap: string | null; // map tab selection
   bootAnim: AnimLevel; // animation level in effect for this run (changes apply after relaunch)
   justDone: { key: string; at: number } | null;
@@ -40,6 +43,10 @@ interface State {
   setSearch(s: string): void;
   setSettings(p: Partial<Settings>): void;
   toggleGroup(key: string): void;
+  closeGroups(keys: string[], closed: boolean): void;
+  toggleItem(key: string): void;
+  setSelected(keys: string[]): void;
+  clearUndo(): void;
   selectProject(id: string): void;
   selectMap(id: string): void;
 
@@ -50,8 +57,7 @@ interface State {
   reset(id: string): void;
   deleteProject(id: string): void;
 
-  clickItem(key: string): void;
-  setItemStatus(key: string, s: Status): void;
+  setItemStatus(keys: string | string[], s: Status): void;
   setItemCollected(key: string, n: number): void;
 
   addMap(name: string): string;
@@ -70,6 +76,9 @@ interface State {
 
 type Get = () => State;
 type Set = (p: Partial<State>) => void;
+
+/** View state that belongs to one build; cleared when another one opens. */
+const FRESH_VIEW = { search: '', openItems: {}, closedGroups: {}, selected: [] as string[] };
 
 // ---------- debounced persistence ----------
 const dirty = new Set<string>();
@@ -90,7 +99,10 @@ function schedule(get: Get, set: Set, ...keys: string[]) {
 }
 
 function applyRemote(get: Get, set: Set, kind: string, payload: unknown) {
-  if (kind === 'settings') set({ settings: { ...get().settings, ...(payload as Settings) } });
+  if (kind === 'settings') {
+    const old = get().settings, next = { ...old, ...(payload as Settings) };
+    set({ settings: next, ...(next.currentProject !== old.currentProject ? FRESH_VIEW : {}) });
+  }
   else if (kind === 'maps') set({ maps: payload as GameMap[] });
   else if (kind === 'overrides') {
     const rawDb = get().rawDb;
@@ -145,9 +157,9 @@ async function loadAll(get: Get, set: Set) {
     const db = buildDb(rawDb);
     const saved = parse<Partial<Settings> & { animations?: boolean }>(await io.readData('app.json'), {});
     const settings = { ...DEFAULT_SETTINGS, ...saved };
-    if (!THEMES.includes(settings.theme)) settings.theme = OLD_THEME[settings.theme as string] ?? 'beige';
     if (!saved.anim && typeof saved.animations === 'boolean') settings.anim = saved.animations ? 'lite' : 'off';
     delete (settings as { animations?: boolean }).animations;
+    delete (settings as { theme?: string }).theme; // saved by versions that had several themes
     let maps = parse<GameMap[]>(await io.readData('maps.json'), []);
     const freshMap = !maps.length;
     if (freshMap) maps = [{ id: newId('m'), name: settings.lang === 'en' ? 'My map' : 'Map của tôi', ownedFarms: [] }];
@@ -181,12 +193,39 @@ export const useStore = create<State>((set, get) => {
     set({ projects: { ...get().projects, [id]: np }, ...(justDone ? { justDone: { key: justDone, at: Date.now() } } : {}) });
     schedule(get, set, `p:${id}`);
   };
-  const patchItem = (key: string, fn: (it: ProjectItem) => ProjectItem) =>
-    patchProject(get().settings.currentProject, p => ({ ...p, items: p.items.map(i => (i.key === key ? fn(i) : i)) }));
+  /** Change some items of the open build. Status changes can be undone, and finished rows close their panel. */
+  const patchItems = (keys: string[], fn: (it: ProjectItem) => ProjectItem, askUndo: (before: ProjectItem, after: ProjectItem) => boolean) => {
+    const { settings, projects, db } = get();
+    const id = settings.currentProject;
+    const p = id ? projects[id] : undefined;
+    if (!p) return;
+    const before = new Map<string, ProjectItem>();
+    let undoable: ProjectItem | undefined;
+    const openItems = { ...get().openItems };
+    const items = p.items.map(i => {
+      if (!keys.includes(i.key)) return i;
+      const n = fn(i);
+      if (n.status === i.status && n.collected === i.collected) return i;
+      before.set(i.key, i);
+      if (askUndo(i, n)) undoable = n;
+      if (n.status === 'done') delete openItems[i.key];
+      return n;
+    });
+    if (!before.size) return;
+    patchProject(id, q => ({ ...q, items }));
+    set({ openItems });
+    if (undoable) {
+      const what = before.size > 1 ? `${before.size} item` : itemName(db!, undoable.key, undoable.name, settings.lang).main;
+      set({ undo: {
+        text: `${what} → ${t(settings.lang, undoable.status)}`,
+        run: () => { patchProject(id, q => ({ ...q, items: q.items.map(i => before.get(i.key) ?? i) })); set({ undo: null }); },
+      } });
+    }
+  };
 
   return {
     ready: false, error: null, saveError: null, rawDb: null, db: null, maps: [], projects: {},
-    settings: DEFAULT_SETTINGS, tab: 'materials', search: '', openGroups: {}, selectedMap: null,
+    settings: DEFAULT_SETTINGS, tab: 'materials', ...FRESH_VIEW, openGroups: {}, undo: null, selectedMap: null,
     bootAnim: 'lite', busy: null, justDone: null,
     setBusy: busy => set({ busy }),
     async relaunchApp() {
@@ -201,21 +240,24 @@ export const useStore = create<State>((set, get) => {
       return initPromise;
     },
 
-    setTab: tab => set({ tab }),
+    setTab: tab => set({ tab, search: '', selected: [] }),
     setSearch: search => set({ search }),
     setSettings: p => { set({ settings: { ...get().settings, ...p } }); schedule(get, set, 'settings'); },
     toggleGroup: key => set({ openGroups: { ...get().openGroups, [key]: !get().openGroups[key] } }),
+    closeGroups: (keys, closed) => set({ closedGroups: { ...get().closedGroups, ...Object.fromEntries(keys.map(k => [k, closed])) } }),
+    toggleItem: key => set({ openItems: { ...get().openItems, [key]: !get().openItems[key] } }),
+    setSelected: selected => set({ selected }),
+    clearUndo: () => set({ undo: null }),
     selectProject: id => {
-      const cur = get().settings.currentProject;
-      if (cur && cur !== id) patchProject(cur, p => (p.active ? { ...p, items: settleActive(p.items, p.active), active: null } : p));
+      if (get().settings.currentProject !== id) set(FRESH_VIEW);
       get().setSettings({ currentProject: id });
-      set({ tab: 'materials' });
+      get().setTab('materials');
     },
     selectMap: id => set({ selectedMap: id }),
 
     importList(parsed, name, mapId, archived) {
       const p = createProject(get().db!, parsed, name, mapId, archived);
-      set({ projects: { ...get().projects, [p.id]: p }, tab: 'materials' });
+      set({ projects: { ...get().projects, [p.id]: p }, tab: 'materials', ...FRESH_VIEW });
       get().setSettings({ currentProject: p.id });
       schedule(get, set, `p:${p.id}`);
     },
@@ -225,7 +267,7 @@ export const useStore = create<State>((set, get) => {
       const src = get().projects[id];
       if (!src) return;
       const p = duplicateProject(src, `${src.name} (2)`);
-      set({ projects: { ...get().projects, [p.id]: p } });
+      set({ projects: { ...get().projects, [p.id]: p }, ...FRESH_VIEW });
       get().setSettings({ currentProject: p.id });
       schedule(get, set, `p:${p.id}`);
     },
@@ -236,6 +278,7 @@ export const useStore = create<State>((set, get) => {
       delete projects[id];
       set({ projects });
       if (get().settings.currentProject === id) {
+        set(FRESH_VIEW);
         // prefer another build on the same map
         const next = Object.values(projects).find(p => p.mapId === mapId) ?? Object.values(projects)[0];
         get().setSettings({ currentProject: next?.id ?? null });
@@ -243,17 +286,8 @@ export const useStore = create<State>((set, get) => {
       schedule(get, set, `p:${id}`);
     },
 
-    clickItem: key => patchProject(get().settings.currentProject, p => {
-      const r = activateRow(p.items, p.active ?? null, key);
-      return { ...p, items: r.items, active: r.active };
-    }),
-    // manual status change: respect it, never auto-revert that row later
-    setItemStatus: (key, s) => patchProject(get().settings.currentProject, p => ({
-      ...p,
-      items: p.items.map(i => (i.key === key ? setStatus(i, s) : i)),
-      active: p.active?.key === key ? null : p.active,
-    })),
-    setItemCollected: (key, n) => patchItem(key, it => setCollected(it, n)),
+    setItemStatus: (keys, s) => patchItems([keys].flat(), it => setStatus(it, s), () => true),
+    setItemCollected: (key, n) => patchItems([key], it => setCollected(it, n), (a, b) => b.status === 'done' && a.status !== 'done'),
 
     addMap(name) {
       const m: GameMap = { id: newId('m'), name: name.trim() || 'Map', ownedFarms: [] };
@@ -274,14 +308,21 @@ export const useStore = create<State>((set, get) => {
       const maps = get().maps.filter(m => m.id !== id);
       set({ maps, projects, selectedMap: maps[0]?.id ?? null });
       const cur = get().settings.currentProject;
-      if (cur && !projects[cur]) get().setSettings({ currentProject: Object.keys(projects)[0] ?? null });
+      if (cur && !projects[cur]) { set(FRESH_VIEW); get().setSettings({ currentProject: Object.keys(projects)[0] ?? null }); }
       schedule(get, set, 'maps', ...keys);
     },
     toggleFarm(mapId, farmId) {
+      const { db, settings, maps } = get();
+      const had = maps.find(m => m.id === mapId)?.ownedFarms.includes(farmId);
+      const f = db?.farms.get(farmId);
       set({
         maps: get().maps.map(m => (m.id !== mapId ? m : {
           ...m, ownedFarms: m.ownedFarms.includes(farmId) ? m.ownedFarms.filter(f => f !== farmId) : [...m.ownedFarms, farmId],
         })),
+        undo: {
+          text: `${f ? farmName(f, settings.lang) : farmId} → ${t(settings.lang, had ? 'notOwnedFarm' : 'ownedFarm')}`,
+          run: () => { get().toggleFarm(mapId, farmId); set({ undo: null }); },
+        },
       });
       schedule(get, set, 'maps');
     },
@@ -362,7 +403,7 @@ export const useStore = create<State>((set, get) => {
       const db = buildDb(rawDb);
       const projects: Record<string, Project> = {};
       for (const p of b.projects as Project[]) projects[p.id] = reresolve(db, p);
-      set({ maps: b.maps, projects, rawDb, db, settings: { ...get().settings, ...b.settings }, selectedMap: b.maps[0]?.id ?? null });
+      set({ ...FRESH_VIEW, undo: null, maps: b.maps, projects, rawDb, db, settings: { ...get().settings, ...b.settings }, selectedMap: b.maps[0]?.id ?? null });
       schedule(get, set, 'maps', 'settings', 'overrides', ...old.map(id => `p:${id}`), ...Object.keys(projects).map(id => `p:${id}`));
     },
   };

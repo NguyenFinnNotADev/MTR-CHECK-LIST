@@ -2,14 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildDb, resolveItemId } from './db';
-import { formatQty } from './format';
+import { formatQty, pct } from './format';
 import { parseLitematica, ParseError } from './parse';
 import { buildFarmPlan, withHistory } from './plan';
 import { createProject } from './project';
 import { rawMaterials } from './raw';
-import { activateRow, clickRow, setCollected } from './state';
+import { setCollected, setStatus } from './state';
 import type { GameMap } from './types';
-import { buildView, groupRawTotals } from './view';
+import { buildView, groupRawTotals, projectQty } from './view';
 
 const APP = path.resolve(__dirname, '../../..');
 const rj = (f: string) => JSON.parse(fs.readFileSync(path.join(APP, 'database', f), 'utf8'));
@@ -58,7 +58,7 @@ describe('resolve + grouping', () => {
     const v = buildView(db, project, { ...map, ownedFarms: ['tree_spruce'] }, { sort: 'farm', reverse: false, lang: 'en', search: '', filter: 'all' });
     expect(v.missing.farmable[0].group.id).toBe('spruce');
     expect(v.missing.nonFarmable.some(g => g.group.id === 'deepslate')).toBe(true);
-    expect(v.totalTypes).toBe(198);
+    expect(v.counts).toEqual({ all: 198, none: 198, collecting: 0, done: 0 });
   });
   it('searches Vietnamese without diacritics', () => {
     const v = buildView(db, project, map, { sort: 'farm', reverse: false, lang: 'vi', search: 'len', filter: 'all' });
@@ -121,36 +121,26 @@ describe('farm plan + history', () => {
 
 describe('state + format', () => {
   const base = { key: 'stripped_spruce_wood', name: '', total: 7992, status: 'none' as const, collected: 0 };
-  it('click starts collecting; collecting stays', () => {
-    const a = clickRow(base);
-    expect(a.status).toBe('collecting');
-    expect(clickRow({ ...a, collected: 5 }).collected).toBe(5);
-  });
-  it('auto done at total, keeps number', () => {
-    const a = setCollected(clickRow(base), 7992);
+  it('typing an amount starts collecting; the total finishes the item', () => {
+    expect(setCollected(base, 0).status).toBe('none');
+    expect(setCollected(base, 5).status).toBe('collecting');
+    const a = setCollected(base, 7992);
     expect(a.status).toBe('done');
     expect(setCollected(a, 100).status).toBe('collecting');
     expect(setCollected(a, -3)).toBe(a);
   });
-  it('switching rows settles the previous one', () => {
-    const mk = (key: string, collected = 0, status: 'none' | 'collecting' = 'none') => ({ key, name: key, total: 100, status, collected });
-    // untouched new item → back to none
-    let r = activateRow([mk('a'), mk('b')], null, 'a');
-    expect(r.items[0].status).toBe('collecting');
-    r = activateRow(r.items, r.active, 'b');
-    expect(r.items.map(i => i.status)).toEqual(['none', 'collecting']);
-    // partial progress → stays collecting
-    r.items = r.items.map(i => (i.key === 'b' ? setCollected(i, 40) : i));
-    r = activateRow(r.items, r.active, 'a');
-    expect(r.items.find(i => i.key === 'b')!.status).toBe('collecting');
-    // finished → done
-    r.items = r.items.map(i => (i.key === 'a' ? { ...i, collected: 100 } : i));
-    r = activateRow(r.items, r.active, 'b');
-    expect(r.items.find(i => i.key === 'a')!.status).toBe('done');
-    // item already collecting from before, untouched → keeps collecting
-    let s = activateRow([mk('x', 30, 'collecting'), mk('y')], null, 'x');
-    s = activateRow(s.items, s.active, 'y');
-    expect(s.items[0].status).toBe('collecting');
+  it('rows and groups keep their place while statuses change', () => {
+    const project = createProject(db, parseLitematica(sampleText), '', 'm1');
+    const opts = { sort: 'farm', reverse: false, lang: 'en', search: '', filter: 'all' } as const;
+    const order = (p: typeof project) => [...buildView(db, p, map, opts).missing.farmable].flatMap(g => [g.key, ...g.items.map(i => i.key)]);
+    const patch = (key: string, s: 'collecting' | 'done') => ({ ...project, items: project.items.map(i => (i.key === key ? setStatus(i, s) : i)) });
+    expect(order(patch('cyan_banner', 'collecting'))).toEqual(order(project));
+    expect(order(patch('cyan_banner', 'done'))).toEqual(order(project).filter(k => k !== 'cyan_banner'));
+  });
+  it('progress counts blocks; a done item counts in full', () => {
+    const p = { items: [{ ...base, total: 900, collected: 90, status: 'collecting' }, { ...base, total: 100, status: 'done' }] } as never;
+    expect(projectQty(p)).toEqual({ have: 190, total: 1000, ratio: 0.19 });
+    expect([pct(0.19), pct(0.9999), pct(1)]).toEqual(['19%', '99.9%', '100%']);
   });
   it('formats shulkers and stacks by stack size', () => {
     expect(formatQty(9201)).toBe('5 shulker + 561');

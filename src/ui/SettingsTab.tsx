@@ -1,21 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { Lang, Theme } from '../core/types';
+import type { Lang } from '../core/types';
 import { t } from '../i18n';
 import * as io from '../platform';
 import { useStore } from '../store';
 import { Confirm } from './Dialogs';
 import { UiIcon } from './Icon';
-
-// swatches: background · panel · accent · status (collecting) · status (done)
-const THEMES: { id: Theme; vi: string; en: string; sw: string[] }[] = [
-  { id: 'beige', vi: 'Be cozy', en: 'Cozy beige', sw: ['#f3e9d7', '#fffaf0', '#c9783f', '#3f7fd0', '#5f9a45'] },
-  { id: 'white', vi: 'Trắng', en: 'White', sw: ['#f4f5f7', '#ffffff', '#2f6fde', '#2f6fde', '#2e9a5b'] },
-  { id: 'black', vi: 'Đen', en: 'Black', sw: ['#111214', '#1a1b1f', '#f0b44c', '#5b9cf5', '#4fc27f'] },
-  { id: 'gray', vi: 'Xám', en: 'Gray', sw: ['#cdd0d4', '#eceef0', '#46525f', '#346bb9', '#33844f'] },
-  { id: 'blue', vi: 'Xanh dương pastel', en: 'Pastel blue', sw: ['#e6eefa', '#f8fbff', '#4f82d6', '#4f82d6', '#4aa37b'] },
-  { id: 'medieval', vi: 'Nâu medieval', en: 'Medieval brown', sw: ['#3b2a1c', '#f4e8cc', '#8e2f1c', '#3e6a9a', '#4f7a2f'] },
-  { id: 'pink', vi: 'Hồng pastel', en: 'Pastel pink', sw: ['#fbecf1', '#fffafc', '#d9668d', '#6b8fe0', '#55a57a'] },
-];
 
 export function SettingsTab() {
   const { settings, setSettings, exportAll, importAll, bootAnim, relaunchApp } = useStore();
@@ -35,17 +24,6 @@ export function SettingsTab() {
           <div className="seg">
             {([['en', 'English'], ['vi', 'Tiếng Việt'], ['duo', 'Duo (EN + VI)']] as [Lang, string][]).map(([l, n]) => (
               <button key={l} className={lang === l ? 'on' : ''} onClick={() => setSettings({ lang: l })}>{n}</button>
-            ))}
-          </div>
-        </div>
-        <div className="card">
-          <h2><UiIcon name="theme" size={24} />{t(lang, 'theme')}</h2>
-          <div className="themes">
-            {THEMES.map(th => (
-              <button key={th.id} className={`themecard ${settings.theme === th.id ? 'on' : ''}`} onClick={() => setSettings({ theme: th.id })}>
-                <div className="sw">{th.sw.map((c, i) => <i key={i} style={{ background: c }} />)}</div>
-                <b>{lang === 'en' ? th.en : th.vi}</b>
-              </button>
             ))}
           </div>
         </div>
