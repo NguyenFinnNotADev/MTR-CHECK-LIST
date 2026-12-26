@@ -39,7 +39,7 @@ pub fn draw(ui: &mut Ui, st: &mut Store, cmds: &mut Vec<Cmd>) {
 
     let view = rect(0.0, pad * 2.0 + h + 1.0, ui.w, ui.h - pad * 2.0 - h - 1.0);
     let hk = id("mini-h");
-    let content = ui.s.content.get(&hk).copied().unwrap_or(1e5);
+    let content = ui.content_height(hk);
     let off = ui.scroll("mini", view, content, 0.0);
     let mut end = 0.0;
     ui.clip(view, |ui| {
@@ -103,7 +103,7 @@ pub fn draw(ui: &mut Ui, st: &mut Store, cmds: &mut Vec<Cmd>) {
         }
         end = y + off - view.y + 8.0 + if toast.is_some() { 56.0 } else { 0.0 };
     });
-    ui.s.content.insert(hk, end);
+    ui.set_content_height(hk, end);
     ui.masks.clear();
     let mut late: Acts = vec![];
     if let Some(r) = toast { undo_toast(ui, st, r, &mut late); }
@@ -112,8 +112,8 @@ pub fn draw(ui: &mut Ui, st: &mut Store, cmds: &mut Vec<Cmd>) {
 }
 fn controls(ui: &mut Ui, st: &Store, it: &Item) -> Vec<(f32, String)> {
     let s = st.db.stack(&it.key);
-    let mut v: Vec<(f32, String)> = vec![(ui.m(72.0, 84.0), String::new())];
-    for l in [format!("−{s}"), format!("+{s}"), "+1 Shulker".into()] { let w = ui.btn_width("", &l) - 6.0; v.push((w, l)); }
+    let mut v: Vec<(f32, String)> = vec![(ui.m(66.0, 78.0), String::new())];
+    for l in [format!("−{s}"), format!("+{s}"), "+1 Shulker".into()] { let w = ui.btn_width("", &l); v.push((w, l)); }
     if craftable(&st.db, &it.key) { v.push((34.0, "\u{1}".into())); }
     v
 }

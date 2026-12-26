@@ -1,7 +1,7 @@
 //! Windows, messages, file dialogs, clipboard and sound. No browser anywhere.
 use crate::{gfx::*, model::{Bounds, Theme as ThemeId}, screens::{self, Cmd, Screen}, store::Store, theme::theme, ui::*};
 use std::{cell::RefCell, path::PathBuf, time::{Duration, Instant}};
-use windows::{core::*, Win32::{Foundation::*, Graphics::{Direct2D::ID2D1Bitmap1, Dwm::*, Gdi::{ValidateRect, GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST, HBRUSH}}, Media::Audio::*, System::{Com::*, DataExchange::*, LibraryLoader::GetModuleHandleW, Memory::*, Threading::{GetCurrentProcess, SetProcessWorkingSetSize}}, UI::{Controls::WM_MOUSELEAVE, HiDpi::*, Input::{Ime::*, KeyboardAndMouse::*}, Shell::{Common::COMDLG_FILTERSPEC, *}, WindowsAndMessaging::*}}};
+use windows::{core::*, Win32::{Foundation::*, Graphics::{Direct2D::ID2D1Bitmap1, Dwm::*, Gdi::{ScreenToClient, ValidateRect, GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST, HBRUSH}}, Media::Audio::*, System::{Com::*, DataExchange::*, LibraryLoader::GetModuleHandleW, Memory::*, Threading::{GetCurrentProcess, SetProcessWorkingSetSize}}, UI::{Controls::WM_MOUSELEAVE, HiDpi::*, Input::{Ime::*, KeyboardAndMouse::*}, Shell::{Common::COMDLG_FILTERSPEC, *}, WindowsAndMessaging::*}}};
 
 struct Win { hwnd: HWND, surf: Surface, ui: UiState, input: Input, last: Instant, dirty: bool, moving: bool, wake: Option<Instant>, hidden: bool }
 struct Reveal { old: ID2D1Bitmap1, at: (f32, f32), start: Instant }
@@ -37,7 +37,9 @@ pub fn run() -> Result<()> {
         with(|a| { a.title_bar(first); a.frame(false); });
         let _ = ShowWindow(hwnd, SW_SHOW);
         pump()?;
-        std::process::exit(0) // everything is saved; Windows takes back the rest faster than we can
+        // everything is saved: leave without unloading the renderer piece by piece
+        let _ = windows::Win32::System::Threading::TerminateProcess(GetCurrentProcess(), 0);
+        Ok(())
     }
 }
 #[allow(non_snake_case)]
@@ -199,7 +201,7 @@ fn command(c: Cmd) {
     with(|a| a.main.dirty = true);
 }
 fn top_most(h: HWND, v: bool) { unsafe { let _ = SetWindowPos(h, Some(if v { HWND_TOPMOST } else { HWND_NOTOPMOST }), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); } }
-fn show_main() { if let Some(h) = with(|a| { a.main.hidden = false; a.main.dirty = true; a.main.hwnd }) { unsafe { let _ = ShowWindow(h, SW_SHOW); if IsIconic(h).as_bool() { let _ = ShowWindow(h, SW_RESTORE); } let _ = SetForegroundWindow(h); } } }
+fn show_main() { if let Some(h) = with(|a| { a.main.hidden = false; a.main.dirty = true; let (h, k) = (a.main.hwnd, a.main.surf.scale); let mut r = RECT::default(); if unsafe { GetClientRect(h, &mut r) }.is_ok() { let _ = a.gfx.resize(&mut a.main.surf, (r.right as u32, r.bottom as u32), k); } h }) { unsafe { let _ = ShowWindow(h, SW_SHOW); if IsIconic(h).as_bool() { let _ = ShowWindow(h, SW_RESTORE); } let _ = SetForegroundWindow(h); } } }
 fn open_mini() {
     let Some((have, main, b, on_top, hide)) = with(|a| (a.mini.as_ref().map(|m| m.hwnd), a.main.hwnd, a.store.set.mini_bounds, a.store.set.mini_on_top, a.store.set.hide_main_on_mini)) else { return };
     unsafe {
@@ -213,7 +215,7 @@ fn open_mini() {
         top_most(h, on_top);
         let _ = ShowWindow(h, SW_SHOW);
         let _ = SetForegroundWindow(h);
-        if hide { with(|a| a.main.hidden = true); let _ = ShowWindow(main, SW_HIDE); }
+        if hide { let _ = ShowWindow(main, SW_HIDE); with(|a| { a.main.hidden = true; let k = a.main.surf.scale; let _ = a.gfx.resize(&mut a.main.surf, (8, 8), k); a.gfx.forget(); }); rest(); }
     }
 }
 fn message(h: Option<HWND>, text: &str) { unsafe { MessageBoxW(h, &HSTRING::from(text), w!("MTR Check list"), MB_ICONWARNING); } }
@@ -276,7 +278,7 @@ extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                     let g = gfx as *mut Gfx; // the window and the renderer are separate fields
                     let Some((w, mini)) = a.win(h) else { return };
                     w.hidden = wp.0 as u32 == SIZE_MINIMIZED;
-                    if w.hidden { rest(); return; }
+                    if w.hidden { let k = w.surf.scale; let _ = (*g).resize(&mut w.surf, (8, 8), k); (*g).forget(); rest(); return; }
                     let k = w.surf.scale;
                     let _ = (*g).resize(&mut w.surf, size, k);
                     a.frame(mini); // Windows runs its own loop while the user drags the edge
@@ -292,7 +294,7 @@ extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                 return LRESULT(0);
             }
             WM_GETMINMAXINFO => {
-                let mini = with(|a| a.win(h).is_some_and(|w| w.1)).unwrap_or(false);
+                let mini = GetWindowLongPtrW(h, GWL_EXSTYLE) as u32 & WS_EX_NOREDIRECTIONBITMAP.0 != 0;
                 let (k, min) = (GetDpiForWindow(h) as f32 / 96.0, if mini { MIN_MINI } else { MIN_MAIN });
                 let mut r = RECT { left: 0, top: 0, right: (min.0 * k) as i32, bottom: (min.1 * k) as i32 };
                 let _ = AdjustWindowRectExForDpi(&mut r, WS_OVERLAPPEDWINDOW, false, WINDOW_EX_STYLE(0), (k * 96.0) as u32);
@@ -321,7 +323,7 @@ extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
                 return LRESULT(0);
             }
             WM_CAPTURECHANGED => { with(|a| if let Some((w, _)) = a.win(h) { if w.input.down { w.input.down = false; w.input.released = true; w.dirty = true; } }); }
-            WM_MOUSEWHEEL => { with(|a| if let Some((w, _)) = a.win(h) { w.input.wheel += (wp.0 >> 16) as i16 as f32 / 120.0; w.dirty = true; }); return LRESULT(0); }
+            WM_MOUSEWHEEL => { with(|a| if let Some((w, _)) = a.win(h) { w.input.wheel += (wp.0 >> 16) as i16 as f32 / 120.0; let mut p = POINT { x: (lp.0 & 0xffff) as i16 as i32, y: (lp.0 >> 16) as i16 as i32 }; if ScreenToClient(h, &mut p).as_bool() { w.input.mouse = (p.x as f32 / w.surf.scale, p.y as f32 / w.surf.scale); } w.dirty = true; }); return LRESULT(0); }
             WM_KEYDOWN | WM_SYSKEYDOWN => {
                 with(|a| if let Some((w, mini)) = a.win(h) { modifiers(&mut w.input); w.input.keys.push(wp.0 as u16); if wp.0 as u16 != 0xe5 { a.frame(mini); } });
                 if m == WM_KEYDOWN { return LRESULT(0); }

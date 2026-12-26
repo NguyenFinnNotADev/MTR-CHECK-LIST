@@ -190,7 +190,7 @@ pub static STRINGS: &[(&str, &str, &str)] = &[
     ("noteAnim", "Nút nảy, bảng mở mượt, số chạy. Tắt đi thì mọi thứ đổi ngay lập tức.", "Springy buttons, smooth panels, counting numbers. When off, everything changes at once."),
     ("noteFolder", "Chọn thư mục của bản chơi (launcher). Nút Chọn file Litematica sẽ mở thẳng vào đó.", "Choose your instance (launcher) folder. The Pick Litematica file button then opens right there."),
     ("noteBackup", "File sao lưu chứa mọi công trình, map, ghi chú và cài đặt. Nhập lại sẽ thay toàn bộ dữ liệu hiện tại.", "A backup holds every build, map, note and setting. Importing one replaces all current data."),
-    ("animCost", "Bật animation tốn thêm RAM và CPU.", "Animations use more RAM and CPU."),
+    ("animCost", "Bật animation tốn thêm khoảng 10–30 MB RAM, tuỳ giao diện (Liquid Glass tốn nhất), và thêm CPU lúc đang chuyển động. Đứng yên thì không tốn CPU.", "Animations use about 10–30 MB more RAM depending on the theme (Liquid Glass the most), and more CPU while things move. Nothing extra when idle."),
     ("themeLight", "Sáng", "Light"),
     ("themeDark", "Tối", "Dark"),
     ("themeMcLight", "Minecraft sáng", "Minecraft light"),

@@ -11,7 +11,7 @@ pub fn draw(ui: &mut Ui, st: &Store, sc: &mut Screen, main: Rect, acts: &mut Act
     let mut by_farm: Vec<&Plan> = plans.iter().collect();
     by_farm.sort_by_key(|p| !p.owned);
     let key = id(("plan-h", &map.id));
-    let content = ui.s.content.get(&key).copied().unwrap_or(1e5);
+    let content = ui.content_height(key);
     let off = ui.scroll(("plan", &map.id), main, content, 0.0);
     let (x, w) = (main.x + 24.0, main.w - 52.0);
     let mut end = 0.0;
@@ -40,7 +40,7 @@ pub fn draw(ui: &mut Ui, st: &Store, sc: &mut Screen, main: Rect, acts: &mut Act
                 let v = ui.spring(id(("sug", n)), if ui.hover(c) { 1.0 } else { 0.0 }, true);
                 ui.g.round(c, 10.0, th.panel2);
                 let c = c.shift(3.0 * v, 0.0);
-                ui.g.text(&(n + 1).to_string(), rect(c.x + 6.0, c.y, 34.0, c.h), Text::new(17.0, th.accent_ink).bold().center());
+                ui.g.text(&(n + 1).to_string(), rect(c.x + 2.0, c.y, 42.0, c.h), Text::new(ui.m(17.0, 16.0), th.accent_ink).bold().center());
                 let f = st.db.farm(&p.farm);
                 let icon = p.raw.0.first().map_or("barrier", |x| x.0.as_str());
                 ui.slot(icon, f.map_or("?", |f| &f.en), rect(c.x + 46.0, c.cy() - 20.0, 40.0, 40.0), false);
@@ -59,7 +59,7 @@ pub fn draw(ui: &mut Ui, st: &Store, sc: &mut Screen, main: Rect, acts: &mut Act
         for p in by_farm { y = farm(ui, st, sc, acts, map, p, x, y, w) + 12.0; }
         end = y + off - main.y + 16.0;
     });
-    ui.s.content.insert(key, end);
+    ui.set_content_height(key, end);
 }
 fn facts(lang: Lang, p: &Plan) -> String { format!("{} {} · {} {} · {} {}", num(p.units), t(lang, "units"), p.items.len(), t(lang, "types"), p.projects.len(), t(lang, "buildsN")) }
 

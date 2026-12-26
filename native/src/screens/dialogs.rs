@@ -161,7 +161,7 @@ pub fn draw(ui: &mut Ui, st: &Store, sc: &mut Screen, acts: &mut Acts) {
     if !only_close { let bw = ui.btn_width("", yes.0).max(72.0); x -= bw; ok = ui.button("d-ok", rect(x, foot.y, bw, fh), "", yes.0, yes.1); x -= 8.0; }
     let cancel = t(lang, if matches!(d, Dialog::History) { "close" } else { "cancel" });
     let bw = ui.btn_width("", cancel).max(72.0);
-    if fresh && !matches!(d, Dialog::Import { .. } | Dialog::Prompt { .. }) { ui.focus("d-no"); }
+    if fresh && !matches!(d, Dialog::Import { .. } | Dialog::Prompt { .. }) { ui.focus("d-no"); ui.s.ring = true; } // Enter works even when the dialog was opened with the mouse
     no |= ui.button("d-no", rect(x - bw, foot.y, bw, fh), "", cancel, Btn::Plain);
     no |= ui.key(vk::ESC) || (ui.i.pressed && ui.enabled && !r.has(ui.i.mouse));
     if no { ui.i.pressed = false; ui.unfocus(); ui.busy = true; return; } // the dialog stays taken: closed

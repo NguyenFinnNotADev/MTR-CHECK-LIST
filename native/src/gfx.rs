@@ -64,7 +64,7 @@ pub struct Gfx {
     pub icons: PathBuf,
     frame: u32,
     clips: usize,
-    wall: Option<Wall>,
+    walls: Vec<Wall>, // one per window size, newest last
     grab: Option<(ID2D1Bitmap1, (u32, u32))>,
     lens: Option<(ID2D1Bitmap1, (u32, u32))>,
 }
@@ -87,7 +87,7 @@ impl Gfx {
             let round_cap = d2.CreateStrokeStyle(&D2D1_STROKE_STYLE_PROPERTIES1 { startCap: D2D1_CAP_STYLE_ROUND, endCap: D2D1_CAP_STYLE_ROUND, lineJoin: D2D1_LINE_JOIN_ROUND, miterLimit: 4.0, ..Default::default() }, None)?;
             Ok(Gfx {
                 brush: dc.CreateSolidColorBrush(&cf(0xffffffff), None)?, dw: DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?, wic: CoCreateInstance(&CLSID_WICImagingFactory, None, CLSCTX_INPROC_SERVER)?,
-                d3d, d2, dc, round_cap, texts: HashMap::new(), images: HashMap::new(), paths: HashMap::new(), mc_font: None, mc: false, icons, frame: 0, clips: 0, wall: None, grab: None, lens: None,
+                d3d, d2, dc, round_cap, texts: HashMap::new(), images: HashMap::new(), paths: HashMap::new(), mc_font: None, mc: false, icons, frame: 0, clips: 0, walls: vec![], grab: None, lens: None,
             })
         }
     }
@@ -152,7 +152,7 @@ impl Gfx {
         }
     }
     /// Throw away everything that can be made again.
-    pub fn forget(&mut self) { self.texts.clear(); self.images.clear(); self.wall = None; self.grab = None; self.lens = None; }
+    pub fn forget(&mut self) { self.texts.clear(); self.images.clear(); self.walls.clear(); self.grab = None; self.lens = None; }
 
     // ---------- shapes ----------
     fn ink(&self, c: Color) -> &ID2D1SolidColorBrush { unsafe { self.brush.SetColor(&cf(c)); } &self.brush }
@@ -316,7 +316,7 @@ impl Gfx {
         let mut y = r.y + (r.h - h) / 2.0;
         let mut x = r.x;
         if mc { x = x.round(); y = y.round(); }
-        let opt = D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT;
+        let opt = D2D1_DRAW_TEXT_OPTIONS_NONE;
         unsafe {
             if s.shadow != 0 { self.dc.DrawTextLayout(Vector2 { X: x + 2.0, Y: y + 2.0 }, &l, self.ink(s.shadow), opt); }
             self.dc.DrawTextLayout(Vector2 { X: x, Y: y }, &l, self.ink(s.color), opt);
@@ -340,7 +340,7 @@ impl Gfx {
     /// Wallpaper of the Liquid Glass theme, kept sharp and blurred at half size.
     fn wallpaper(&mut self, w: f32, h: f32) -> Option<()> {
         let size = (((w / 2.0) as u32).max(1), ((h / 2.0) as u32).max(1));
-        if self.wall.as_ref().is_some_and(|x| x.size == size) { return Some(()); }
+        if let Some(i) = self.walls.iter().position(|x| x.size == size) { let w = self.walls.remove(i); self.walls.push(w); return Some(()); }
         unsafe {
             let mk = || self.dc.CreateBitmap(D2D_SIZE_U { width: size.0, height: size.1 }, None, 0, &props(48.0, D2D1_BITMAP_OPTIONS_TARGET)).ok();
             let (sharp, soft) = (mk()?, mk()?);
@@ -362,7 +362,8 @@ impl Gfx {
             self.dc.DrawImage(&blur, None, None, D2D1_INTERPOLATION_MODE_LINEAR, D2D1_COMPOSITE_MODE_SOURCE_OVER);
             self.dc.SetTarget(&old);
             self.dc.SetDpi(dx, dy);
-            self.wall = Some(Wall { size, sharp, soft });
+            if self.walls.len() > 1 { self.walls.remove(0); }
+            self.walls.push(Wall { size, sharp, soft });
         }
         Some(())
     }
@@ -375,13 +376,13 @@ impl Gfx {
     }
     pub fn draw_wallpaper(&mut self, w: f32, h: f32) {
         if self.wallpaper(w, h).is_none() { return; }
-        let b = self.wall.as_ref().unwrap().sharp.clone();
+        let b = self.walls.last().unwrap().sharp.clone();
         unsafe { self.dc.DrawBitmap(&b, Some(&rect(0.0, 0.0, w, h).d2d()), 1.0, D2D1_INTERPOLATION_MODE_LINEAR, None, None); }
     }
     /// A pane of frosted glass over the wallpaper. The wallpaper is already blurred, so this is one brush fill.
     pub fn frost(&mut self, r: Rect, rad: f32, w: f32, h: f32) {
         if self.wallpaper(w, h).is_none() { return; }
-        let soft = self.wall.as_ref().unwrap().soft.clone();
+        let soft = self.walls.last().unwrap().soft.clone();
         let p = D2D1_BITMAP_BRUSH_PROPERTIES1 { extendModeX: D2D1_EXTEND_MODE_CLAMP, extendModeY: D2D1_EXTEND_MODE_CLAMP, interpolationMode: D2D1_INTERPOLATION_MODE_LINEAR };
         unsafe { if let Ok(b) = self.dc.CreateBitmapBrush(&soft, Some(&p), None) { self.dc.FillRoundedRectangle(&rr(r, rad), &b); } }
     }

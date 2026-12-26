@@ -99,7 +99,9 @@ fn store_edits_undo_and_survive_a_restart() {
 }
 #[test]
 fn every_text_key_exists() {
-    for e in std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("src")).unwrap().flatten() {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let files = [src.clone(), src.join("screens")].into_iter().flat_map(|d| std::fs::read_dir(d).unwrap().flatten()).filter(|e| e.path().is_file());
+    for e in files {
         let src = std::fs::read_to_string(e.path()).unwrap();
         for call in ["tr(\"", "t(lang, \"", "hint(\""] {
             for part in src.split(call).skip(1) {

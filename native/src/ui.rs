@@ -28,7 +28,7 @@ pub struct UiState {
     times: HashMap<Id, (u64, Instant)>,
     active: Id,
     pub focus: Id,
-    ring: bool, // show the focus ring: after keyboard use
+    pub ring: bool, // show the focus ring: after keyboard use
     order: Vec<Id>,
     edit: Edit,
     popup: Option<Popup>,
@@ -582,6 +582,9 @@ impl<'a> Ui<'a> {
         self.s.scrolls.insert(k, s);
         if self.mc() { s.pos.round() } else { (s.pos * self.surf.scale).round() / self.surf.scale }
     }
+    /// How tall a scrolled page turned out in the last frame.
+    pub fn content_height(&self, k: Id) -> f32 { self.s.content.get(&k).copied().unwrap_or(1e5) }
+    pub fn set_content_height(&mut self, k: Id, h: f32) { if self.s.content.insert(k, h).is_none_or(|o| (o - h).abs() > 0.5) { self.busy = true; } }
     pub fn scroll_to(&mut self, k: impl Hash, y: f32) { if let Some(s) = self.s.scrolls.get_mut(&id(k)) { s.to = y.clamp(0.0, s.max); self.busy = true; } }
     pub fn scroll_reset(&mut self, k: impl Hash) { self.s.scrolls.remove(&id(k)); }
     /// Keep a row that got the keyboard focus in sight.

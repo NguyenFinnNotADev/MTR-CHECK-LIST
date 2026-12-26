@@ -48,9 +48,10 @@ pub fn draw(ui: &mut Ui, st: &Store, sc: &mut Screen, main: Rect, acts: &mut Act
     card_title(ui, rect(i.x, i.y, i.w, 26.0), "", &format!("{} · {}", t(lang, "farmsOn"), map.name), t(lang, "noteFarms"));
     ui.g.text(&format!("{} ({}/{})", t(lang, "farmHint"), map.owned_farms.len(), st.db.farms.len()), rect(i.x, i.y + 30.0, i.w, 22.0), Text::new(13.0, th.muted));
     let (ty, h) = (i.y + 62.0, ui.m(36.0, 38.0));
-    let w = ui.search("farm-search", i.x, ty, h, 300.0, &mut sc.farm_query, t(lang, "searchFarm"));
-    if ui.enabled && ui.i.ctrl && ui.key(0x46) { ui.focus("farm-search"); ui.busy = true; }
     let names = ["all", "ownedFarm", "notOwnedFarm"].map(|k| t(lang, k).to_string());
+    let room = (i.w - 8.0 - ui.seg_width(&names)).clamp(h, 300.0);
+    let w = ui.search("farm-search", i.x, ty, h, room, &mut sc.farm_query, t(lang, "searchFarm"));
+    if ui.enabled && ui.i.ctrl && ui.key(0x46) { ui.focus("farm-search"); ui.busy = true; }
     if let Some(n) = ui.seg("farm-show", i.x + w + 8.0, ty, h, &names, sc.farm_show) { sc.farm_show = n; ui.busy = true; }
     let need: HashSet<String> = sc.plan(st, map).iter().map(|p| p.farm.clone()).collect();
     let q = fold(&sc.farm_query);
@@ -58,7 +59,7 @@ pub fn draw(ui: &mut Ui, st: &Store, sc: &mut Screen, main: Rect, acts: &mut Act
     let shown: Vec<(&Farm, Vec<&str>)> = st.db.farms.iter().map(|f| (f, serves(f))).filter(|(f, s)| (sc.farm_show == 0 || map.owns(&f.id) == (sc.farm_show == 1)) && (q.is_empty() || [f.en.as_str(), f.vi.as_str()].iter().chain(s).any(|x| fold(x).contains(&q)))).collect();
     let view = rect(i.x - 6.0, ty + h + 10.0, i.w + 14.0, r.bottom() - ty - h - 18.0);
     let key = id(("farms-h", &map.id));
-    let content = ui.s.content.get(&key).copied().unwrap_or(1e5);
+    let content = ui.content_height(key);
     let off = ui.scroll(("farms", &map.id), view, content, 0.0);
     let mut end = 0.0;
     ui.clip(view, |ui| {
@@ -83,7 +84,7 @@ pub fn draw(ui: &mut Ui, st: &Store, sc: &mut Screen, main: Rect, acts: &mut Act
         }
         end = y + off - view.y + 10.0;
     });
-    ui.s.content.insert(key, end);
+    ui.set_content_height(key, end);
 }
 
 #[allow(clippy::too_many_arguments)]

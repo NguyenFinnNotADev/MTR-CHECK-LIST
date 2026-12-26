@@ -190,7 +190,7 @@ struct Cx<'a> { st: &'a Store, p: &'a Project, map: Option<&'a GameMap>, keys: V
 fn rows(ui: &mut Ui, st: &Store, sc: &mut Screen, body: Rect, pad_top: f32, p: &Project, map: Option<&GameMap>, v: &View, acts: &mut Acts) {
     let (th, lang) = (ui.th, st.lang());
     let last_h = id(("list-h", &p.id));
-    let content = ui.s.content.get(&last_h).copied().unwrap_or(1e5);
+    let content = ui.content_height(last_h);
     let off = ui.scroll(("list", &p.id), body, content, pad_top);
     let (x, w) = (body.x + 20.0, body.w - 40.0);
     let mut cx = Cx { st, p, map, keys: vec![], y0: body.y - off };
@@ -242,7 +242,7 @@ fn rows(ui: &mut Ui, st: &Store, sc: &mut Screen, body: Rect, pad_top: f32, p: &
         if !v.done.is_empty() { y = owned(ui, sc, &mut cx, acts, v, x, y, w, gap); }
         end = y + off - body.y + 24.0 + if st.selected.is_empty() { 0.0 } else { 60.0 };
     });
-    ui.s.content.insert(last_h, end);
+    ui.set_content_height(last_h, end);
     // a jump from the index lands once the real position is known
     if sc.jump.is_some() && !cx.keys.iter().any(|k| Some(&k.0) == sc.jump.as_ref()) { sc.jump = None; }
     let rows: Vec<&(String, f32)> = cx.keys.iter().filter(|k| k.0.starts_with("row:")).collect();
@@ -306,7 +306,7 @@ fn group(ui: &mut Ui, sc: &mut Screen, cx: &mut Cx, acts: &mut Acts, g: &ViewGro
     if g.farmable && derived && g.farms.len() > 2 { tags.push((format!("{} · {}/{} farm", t(lang, "byRawMaterials"), g.owned_farms, g.farms.len()), "raw", g.owned_farms == g.farms.len(), None)); }
     else if g.farmable { for f in g.farms.iter().filter_map(|f| st.db.farm(f)) { let has = cx.map.is_some_and(|m| m.owns(&f.id)); tags.push((if has { format!("{} · {}", farm_name(f, lang), t(lang, "owned")) } else { farm_name(f, lang).into() }, if has { "owned" } else { "" }, has, Some(f.id.clone()))); } }
     else { tags.push((t(lang, "noFarm").into(), "nofarm", false, None)); }
-    let how = grp.filter(|x| !g.farmable && !derived).and_then(|x| x.how_to.as_ref()).map(|h| if lang == Lang::En { h.en.as_str() } else { h.vi.as_str() }).filter(|h| !h.is_empty());
+    let how = grp.filter(|_| !g.farmable && !derived).and_then(|x| x.how_to.as_ref()).map(|h| if lang == Lang::En { h.en.as_str() } else { h.vi.as_str() }).filter(|h| !h.is_empty());
     let line = ui.m(42.0, 40.0);
     let right = cw + 24.0 + if has_raw { 40.0 } else { 0.0 };
     let tag_h = ui.m(24.0, 28.0);

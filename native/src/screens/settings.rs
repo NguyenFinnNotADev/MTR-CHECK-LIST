@@ -7,7 +7,7 @@ const THEMES: [(T, &str); 5] = [(T::Light, "themeLight"), (T::Dark, "themeDark")
 pub fn draw(ui: &mut Ui, st: &Store, sc: &mut Screen, main: Rect, acts: &mut Acts, cmds: &mut Vec<Cmd>) {
     let (th, lang) = (ui.th, st.lang());
     let key = id("settings-h");
-    let content = ui.s.content.get(&key).copied().unwrap_or(1e5);
+    let content = ui.content_height(key);
     let off = ui.scroll("settings", main, content, 0.0);
     let (x, w) = (main.x + 24.0, (main.w - 52.0).min(980.0));
     let mut end = 0.0;
@@ -107,7 +107,7 @@ pub fn draw(ui: &mut Ui, st: &Store, sc: &mut Screen, main: Rect, acts: &mut Act
         ui.g.text(&format!("{}: {} · {} items · v{}", t(lang, "dataInfo"), st.db.info, st.db.items.len(), env!("CARGO_PKG_VERSION")), rect(x, y, w, 22.0), Text::new(13.0, th.muted));
         end = y + 40.0 + off - main.y;
     });
-    ui.s.content.insert(key, end);
+    ui.set_content_height(key, end);
 }
 /// Switch with a label; the label can be clicked too.
 #[allow(clippy::too_many_arguments)]
