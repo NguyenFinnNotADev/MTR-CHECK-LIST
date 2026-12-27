@@ -59,7 +59,7 @@ fn store_edits_undo_and_survive_a_restart() {
     for f in std::fs::read_dir(root().join("database")).unwrap().flatten() { std::fs::copy(f.path(), dir.join("database").join(f.file_name())).unwrap(); }
     std::fs::create_dir_all(dir.join("data")).unwrap();
     // odd values from other versions fall back one by one
-    std::fs::write(dir.join("data/app.json"), r#"{"lang":"vi","theme":"furina","anim":"lite","sort":7,"miniOpacity":"x","reverse":true}"#).unwrap();
+    std::fs::write(dir.join("data/app.json"), r#"{"lang":"vi","theme":"unknown","anim":"lite","sort":7,"miniOpacity":"x","reverse":true}"#).unwrap();
     let mut s = Store::load(dir.clone()).unwrap();
     assert_eq!((s.set.lang, s.set.theme, s.set.anim.as_str(), s.set.sort, s.set.reverse, s.set.mini_opacity), (Lang::Vi, Theme::Light, "full", Sort::Farm, true, 1.0));
     let m = s.maps[0].id.clone();

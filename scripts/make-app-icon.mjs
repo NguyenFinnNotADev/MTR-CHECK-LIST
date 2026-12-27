@@ -1,7 +1,6 @@
 // App logo = docs/logo/logo-mid.png (128px pixel art made by scripts/logo/make-logo.mjs).
-// Adds pixel-stepped rounded corners, then writes:
-//   public/logo.png          128px, used by the sidebar brand + boot splash
-//   src-tauri/app-icon.png   1024px (nearest x8), source for `npx tauri icon`
+// Adds pixel-stepped rounded corners, then writes public/logo.png (128px, embedded in the app).
+// native/icon.ico is the same picture; convert it again by hand if the logo changes.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,11 +19,4 @@ for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) logo.data[(y * N + x) * 
 
 fs.mkdirSync(path.join(SRC, 'public'), { recursive: true });
 fs.writeFileSync(path.join(SRC, 'public', 'logo.png'), PNG.sync.write(logo));
-
-const S = 1024, k = S / N, out = new PNG({ width: S, height: S });
-for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-  const s = (Math.floor(y / k) * N + Math.floor(x / k)) * 4;
-  out.data.set(logo.data.subarray(s, s + 4), (y * S + x) * 4);
-}
-fs.writeFileSync(path.join(SRC, 'src-tauri', 'app-icon.png'), PNG.sync.write(out));
-console.log('public/logo.png + src-tauri/app-icon.png written');
+console.log('public/logo.png written');
